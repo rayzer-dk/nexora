@@ -23,6 +23,7 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: npm run test:unit
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run ui:icons:audit

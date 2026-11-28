@@ -1,3 +1,4 @@
+import { enqueueCartMutation } from './cart-mutation-queue.js';
 // Slide-in cart (header cart icon). Progressive enhancement: without JS the icon is a normal link to /cart.
 const OPEN_SELECTOR = '[data-cart-open]';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -9,7 +10,9 @@ let opener = null;
 let isOpen = false;
 let loadRun = 0;
 let closeTimer = null;
-const qtyTimers = new WeakMap(); // one pending update per line, so a tap on another line does not cancel it
+let readRequest = null;
+let pendingWrites = 0;
+let lastFocusSelector = ''; // refresh once the last queued mutation completes
 
 const desktop = () => window.matchMedia('(min-width: 1024px)').matches;
 const onCartPage = () => Boolean(document.querySelector('[data-cart-page], [data-checkout]'));
@@ -86,6 +89,10 @@ function unlockScroll() {
 }
 
 async function load({ keepScroll = false, focusSelector = '' } = {}) {
+  if (!isOpen || pendingWrites > 0) return;
+  readRequest?.abort();
+  const request = new AbortController();
+  readRequest = request;
   const run = ++loadRun;
   panel.setAttribute('aria-busy', 'true');
   const scroller = panel.querySelector('[data-cart-drawer-lines]');
@@ -93,16 +100,16 @@ async function load({ keepScroll = false, focusSelector = '' } = {}) {
   let html = '';
   let httpFailed;
   try {
-    const response = await fetch('/cart/drawer', { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' } });
+    const response = await fetch('/cart/drawer', { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }, signal: request.signal });
     httpFailed = !response.ok;
     if (!httpFailed) html = await response.text();
   } catch (_) {
     // Offline, or the browser aborted the request because the visitor is already leaving the page. Never start a
     // navigation of our own here: it would hijack the one in progress. Only an HTTP error falls back to /cart.
-    if (run === loadRun) { panel.removeAttribute('aria-busy'); toast(t('js_cart_update_failed')); close(); }
+    if (run === loadRun && !request.signal.aborted && isOpen) { panel.removeAttribute('aria-busy'); toast(t('js_cart_update_failed')); close(); }
     return;
   }
-  if (run !== loadRun) return;
+  if (run !== loadRun || request.signal.aborted || !isOpen) return;
   if (httpFailed) {
     panel.removeAttribute('aria-busy');
     window.location.assign('/cart');
@@ -172,6 +179,9 @@ function open(trigger = null) {
 function close() {
   if (!isOpen) return;
   isOpen = false;
+  loadRun++;
+  readRequest?.abort();
+  readRequest = null;
   root.classList.remove('is-open');
   document.removeEventListener('keydown', onKey);
   document.querySelectorAll(OPEN_SELECTOR).forEach((node) => node.setAttribute('aria-expanded', 'false'));
@@ -191,27 +201,35 @@ function close() {
 function onKey(event) { if (event.key === 'Escape') { event.preventDefault(); close(); } }
 
 function queueUpdate(form) {
-  if (!form) return;
-  clearTimeout(qtyTimers.get(form));
-  qtyTimers.set(form, setTimeout(() => mutate(form), 280));
+  if (form) void mutate(form);
 }
 
 async function mutate(form) {
   const line = form.closest('[data-drawer-item]');
   const id = line?.dataset.drawerItem;
+  const removed = form.matches('[data-drawer-remove]');
+  const body = new FormData(form); // capture the value before another tap or DOM replacement
+  pendingWrites++;
+  lastFocusSelector = !removed && id ? `[data-drawer-item="${id}"] [data-drawer-qty]` : '';
+  readRequest?.abort();
+  loadRun++;
   line?.classList.add('is-loading');
   try {
-    const response = await fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-    let data = {};
-    try { data = await response.json(); } catch (_) { /* non-JSON error */ }
-    if (!response.ok || !data.ok) throw new Error(data.message || t('js_cart_update_failed'));
-    if (data.cart) setBadges(data.cart.count);
-    const removed = form.matches('[data-drawer-remove]');
-    await load({ keepScroll: true, focusSelector: !removed && id ? `[data-drawer-item="${id}"] [data-drawer-qty]` : '' });
+    await enqueueCartMutation(async () => {
+      const response = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+      let data = {};
+      try { data = await response.json(); } catch (_) { /* non-JSON error */ }
+      if (!response.ok || !data.ok) throw new Error(data.message || t('js_cart_update_failed'));
+      if (data.cart) setBadges(data.cart.count);
+    });
   } catch (error) {
-    line?.classList.remove('is-loading');
     toast(error?.message || t('js_cart_update_failed'));
-    load({ keepScroll: true });
+  } finally {
+    pendingWrites--;
+    if (pendingWrites === 0) {
+      panel?.querySelectorAll('.is-loading').forEach(node => node.classList.remove('is-loading'));
+      if (isOpen) await load({ keepScroll: true, focusSelector: lastFocusSelector });
+    }
   }
 }
 
