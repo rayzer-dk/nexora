@@ -82,7 +82,7 @@ final readonly class CachedStorefrontCatalogQuery
             $result = $this->inner->products($context, $categoryId, $page, $limit, null, $filter);
             $item->expiresAfter(8);
             return $result;
-        });
+        }, 0.0);
     }
 
     /** Homepage lists have no pager: do not count the entire catalog for each block.
@@ -96,7 +96,7 @@ final readonly class CachedStorefrontCatalogQuery
             $result = $this->inner->products($context, null, 1, $limit, null, $filter, false)['items'];
             $item->expiresAfter(8);
             return $result;
-        });
+        }, 0.0);
     }
 
     /** @return array{items:list<array<string,mixed>>,next_cursor:?int} */
