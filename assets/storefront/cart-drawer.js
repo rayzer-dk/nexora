@@ -12,6 +12,8 @@ let loadRun = 0;
 let closeTimer = null;
 let readRequest = null;
 let pendingWrites = 0;
+const latestQuantity = new Map();
+const removing = new Set();
 let lastFocusSelector = ''; // refresh once the last queued mutation completes
 
 const desktop = () => window.matchMedia('(min-width: 1024px)').matches;
@@ -208,6 +210,12 @@ async function mutate(form) {
   const line = form.closest('[data-drawer-item]');
   const id = line?.dataset.drawerItem;
   const removed = form.matches('[data-drawer-remove]');
+  if (id && removing.has(id)) return;
+  const token = {};
+  if (id) {
+    if (removed) { removing.add(id); latestQuantity.delete(id); }
+    else latestQuantity.set(id, token);
+  }
   const body = new FormData(form); // capture the value before another tap or DOM replacement
   pendingWrites++;
   lastFocusSelector = !removed && id ? `[data-drawer-item="${id}"] [data-drawer-qty]` : '';
@@ -216,6 +224,7 @@ async function mutate(form) {
   line?.classList.add('is-loading');
   try {
     await enqueueCartMutation(async () => {
+      if (!removed && id && latestQuantity.get(id) !== token) return;
       const response = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
       let data = {};
       try { data = await response.json(); } catch (_) { /* non-JSON error */ }
@@ -225,6 +234,8 @@ async function mutate(form) {
   } catch (error) {
     toast(error?.message || t('js_cart_update_failed'));
   } finally {
+    if (id && latestQuantity.get(id) === token) latestQuantity.delete(id);
+    if (id && removed) removing.delete(id);
     pendingWrites--;
     if (pendingWrites === 0) {
       panel?.querySelectorAll('.is-loading').forEach(node => node.classList.remove('is-loading'));
