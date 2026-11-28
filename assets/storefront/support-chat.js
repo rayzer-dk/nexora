@@ -15,6 +15,7 @@
   let lastId = 0;
   let timer = 0;
   let busy = false;
+  let pollRequest = null;
 
   const say = (text) => { if (status) { status.textContent = text; status.hidden = text === ''; } };
 
@@ -36,19 +37,24 @@
   const scrollDown = () => { log.scrollTop = log.scrollHeight; };
 
   const poll = async () => {
+    if (pollRequest || !dialog.open || document.hidden) return;
+    const request = new AbortController();
+    pollRequest = request;
     try {
-      const response = await fetch(`${pollUrl}?after=${lastId}`, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
+      const response = await fetch(`${pollUrl}?after=${lastId}`, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
       if (!response.ok) return;
       const data = await response.json();
+      if (request.signal.aborted || !dialog.open) return;
       const before = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
       (data.messages || []).forEach(add);
       if (data.started && intro) intro.hidden = true;
       if ((data.messages || []).length && before) scrollDown();
     } catch (_) { /* offline: the next tick tries again */ }
+    finally { if (pollRequest === request) pollRequest = null; }
   };
 
   const start = () => { poll().then(scrollDown); window.clearInterval(timer); timer = window.setInterval(() => { if (!document.hidden) poll(); }, 4000); };
-  const stop = () => window.clearInterval(timer);
+  const stop = () => { window.clearInterval(timer); pollRequest?.abort(); pollRequest = null; };
 
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;

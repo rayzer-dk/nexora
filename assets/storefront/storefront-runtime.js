@@ -7,7 +7,8 @@ import { lucideIcon } from '../shared/lucide-icons.js';
 import { initThemeToggle } from '../shared/theme-toggle.js';
 import { personalizationAllowed, readRecentHistory, writeRecentHistory, clearRecentHistory } from './recently-viewed-store.js';
 import { initDismissibleNotices } from '../shared/dismissible-notices.js';
-import './lightbox.js';
+// Load the full-screen content gallery only on pages that contain a gallery.
+if (document.querySelector('[data-lightbox-scope]')) void import('./lightbox.js').catch(() => {});
 import '../shared/details-popovers.js';
 import { initDatePickers } from '../shared/datepicker.js';
 import './chrome.js';
@@ -457,6 +458,7 @@ let quickView = null;
 function closeQuickView(immediate = false) {
   if (!quickView) return;
   const closing = quickView;
+  closing.request.abort();
   quickView = null;
   document.body.classList.remove('has-quick-view');
   closing.opener?.focus?.({ preventScroll: true });
@@ -518,7 +520,8 @@ async function openQuickView(card, opener) {
   root.append(backdrop, dialog);
   document.body.append(root);
   document.body.classList.add('has-quick-view');
-  quickView = { root, opener };
+  const request = new AbortController();
+  quickView = { root, opener, request };
   initProductCardCartActions();
   const closeNow = () => closeQuickView();
   close.addEventListener('click', closeNow);
@@ -528,9 +531,10 @@ async function openQuickView(card, opener) {
   const connection = navigator.connection;
   if (connection?.saveData || /^(?:slow-2g|2g|3g)$/.test(connection?.effectiveType || '')) return;
   try {
-    const response = await window.fetch(link.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+    const response = await window.fetch(link.href, { credentials: 'same-origin', headers: { Accept: 'text/html' }, signal: request.signal });
     if (response.ok) {
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (request.signal.aborted) return;
       text.textContent = (doc.querySelector('meta[name="description"]')?.getAttribute('content') || '').trim();
     }
   } catch (_) { /* the description is a bonus */ }
