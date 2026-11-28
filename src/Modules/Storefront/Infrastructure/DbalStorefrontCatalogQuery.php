@@ -230,6 +230,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         }
 
         $acceleratedSearchIds = null;
+        $requiresJoinedSearch = false;
         if (trim($filter->search) !== '') {
             $accelerated = $this->searchCandidates->candidates($context, $filter->search, 5000);
             if ($accelerated !== null) {
@@ -264,6 +265,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
                         array_push($filterParams, $like, $like, $like, $like, $like, $like, $like);
                     }
                     if ($alternativeSql !== []) {
+                        $requiresJoinedSearch = true;
                         $conditions[] = '(' . implode(' OR ', $alternativeSql) . ')';
                     }
                 }
@@ -294,7 +296,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         ];
         $count = 0;
         if ($includeTotal) {
-            if (trim($filter->search) === '' && !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null) {
+            if (!$requiresJoinedSearch && !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null) {
                 // Without a price filter, eligibility needs only an existing price, not its winning row.
                 $countWhere = implode(' AND ', array_filter($conditions, static fn (string $condition): bool => $condition !== 'pr.amount_minor IS NOT NULL'));
                 $count = (int) $this->connection->fetchOne(
