@@ -1,0 +1,59 @@
+name: Dependency registry audit
+
+on:
+  push:
+    branches: [release/4.0.23]
+    paths:
+      - '.github/workflows/dependency-registry-audit.yml'
+      - 'composer.lock'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ctype,curl,dom,fileinfo,gd,iconv,intl,mbstring,openssl,pdo,pdo_mysql,simplexml,sodium,zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Check locked dependencies against public registries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p var/dependency-audit
+          npm ping
+          composer install --prefer-dist --no-interaction --no-progress
+          npm ci --ignore-scripts --no-audit --no-fund
+          composer outdated --direct --format=json > var/dependency-audit/composer-direct.json
+          composer outdated --format=json > var/dependency-audit/composer-all.json
+          set +e
+          npm outdated --all --json > var/dependency-audit/npm-all.json
+          status=$?
+          set -e
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          node --input-type=module -e 'import fs from "node:fs"; for(const name of ["composer-direct","composer-all","npm-all"]) { const data=JSON.parse(fs.readFileSync("var/dependency-audit/"+name+".json","utf8")); if(data.error) throw Error(JSON.stringify(data.error)); }'
+          npm view workbox-sw version --json > var/dependency-audit/workbox-latest.json
+          cat var/dependency-audit/composer-direct.json var/dependency-audit/npm-all.json var/dependency-audit/workbox-latest.json
+      - name: Security audit
+        run: |
+          composer audit --locked
+          npm audit --omit=dev
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-registry-report
+          path: var/dependency-audit/
+          if-no-files-found: error
+          retention-days: 14

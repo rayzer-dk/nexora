@@ -410,14 +410,25 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
                     $candidateJoins,
                 );
             }
+            $candidateWhere = $where;
+            $candidateParams = [...$baseParams, $context->storeId, $context->locale, ...$filterParams, ...$orderParams];
+            if ($filter->minPriceMinor === null && $filter->maxPriceMinor === null && !str_contains($orderBy, 'pr.amount_minor')) {
+                // A candidate only needs a valid price. Resolve the winning price and its other
+                // fields after pagination instead of sorting price rows for every matching product.
+                $candidateJoins = str_replace($priceJoin, '', $candidateJoins);
+                $candidateJoins = str_replace('LEFT JOIN mc_product_purchase_policy ppp ON ppp.product_id=p.id', '', $candidateJoins);
+                if (!$requiresJoinedSearch) {
+                    $candidateJoins = str_replace('LEFT JOIN mc_brand b ON b.id=p.brand_id', '', $candidateJoins);
+                }
+                $candidateWhere = str_replace('pr.amount_minor IS NOT NULL', "EXISTS (SELECT 1 FROM mc_price px FORCE INDEX (idx_price_context) WHERE {$pricePredicate})", $candidateWhere);
+                $candidateParams = [...array_slice($baseParams, 0, 4), $context->storeId, $context->locale,
+                    ...array_slice($baseParams, 4), ...$filterParams, ...$orderParams];
+            }
             $candidateSql = ($indexedNewest ? 'SELECT STRAIGHT_JOIN p.id ' : 'SELECT p.id ') . $candidateJoins
                 . " {$popularJoin}
                 JOIN mc_seo_route sr ON sr.store_id=? AND sr.locale=? AND sr.entity_type='product' AND sr.entity_public_id=p.public_id
-                WHERE {$where} ORDER BY {$orderBy} LIMIT {$limit} OFFSET {$offset}";
-            $pageIds = array_map('intval', $this->connection->fetchFirstColumn(
-                $candidateSql,
-                [...$baseParams, $context->storeId, $context->locale, ...$filterParams, ...$orderParams],
-            ));
+                WHERE {$candidateWhere} ORDER BY {$orderBy} LIMIT {$limit} OFFSET {$offset}";
+            $pageIds = array_map('intval', $this->connection->fetchFirstColumn($candidateSql, $candidateParams));
             if ($pageIds === []) {
                 return ['items' => [], 'total' => $count, 'page' => $page, 'pages' => max(1, (int) ceil($count / $limit))];
             }
@@ -523,7 +534,19 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
              JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active'
              JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=? AND mp.status='active'
              JOIN mc_product_variant v ON v.product_id=p.id AND v.status='active' AND v.sort_order=0
-             LEFT JOIN mc_price pr ON pr.id=(SELECT px.id FROM mc_price px FORCE INDEX (idx_price_context) WHERE px.variant_id=v.id AND px.store_id=? AND (px.market_id=? OR px.market_id IS NULL) AND px.currency=? AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1 AND (px.max_quantity IS NULL OR px.max_quantity>=1) AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6)) AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6)) ORDER BY (px.market_id IS NOT NULL) DESC,px.priority ASC,px.id DESC LIMIT 1)
+             JOIN (
+                SELECT ranked.variant_id,ranked.amount_minor
+                FROM (
+                    SELECT px.variant_id,px.amount_minor,
+                           ROW_NUMBER() OVER (PARTITION BY px.variant_id ORDER BY (px.market_id IS NOT NULL) DESC,px.priority ASC,px.id DESC) AS price_rank
+                    FROM mc_price px
+                    WHERE px.store_id=? AND (px.market_id=? OR px.market_id IS NULL) AND px.currency=?
+                      AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1
+                      AND (px.max_quantity IS NULL OR px.max_quantity>=1)
+                      AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6))
+                      AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6))
+                ) ranked WHERE ranked.price_rank=1
+             ) pr ON pr.variant_id=v.id
              WHERE p.status='published'{$categorySql} AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p.id AND pxh.hidden=1)",
             $priceParams,
         );
