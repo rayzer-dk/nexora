@@ -49,6 +49,8 @@ final class LandingContent
     public const FORM_KEYS = ['main', 'callback', 'quote', 'consult'];
     public const FIELD_TYPES = ['name', 'phone', 'email', 'message', 'text', 'select', 'checkbox'];
     public const FIELD_SLOTS = 6;
+    public const BLOCK_TYPES = ['text', 'split', 'banner', 'cards', 'gallery', 'pricing', 'team', 'partners', 'faq', 'stats', 'steps', 'reviews', 'form'];
+    public const MAX_BLOCKS = 24;
 
     public function __construct(private readonly SystemSettingStore $store, private readonly StorefrontUiTranslator $translator)
     {
@@ -111,6 +113,7 @@ final class LandingContent
         foreach (self::STYLE_KEYS as $key) {
             $content['style'][$key] = is_string($savedStyle[$key] ?? null) && preg_match('/^#[0-9A-Fa-f]{6}$/D', $savedStyle[$key]) === 1 ? $savedStyle[$key] : '';
         }
+        $content['blocks'] = $this->blocks(is_array($saved['blocks'] ?? null) ? $saved['blocks'] : []);
         $content['design'] = $this->design($savedDesign);
         foreach (['primary_url', 'secondary_url', 'image'] as $field) {
             $content['hero'][$field] = $this->safeUrl($content['hero'][$field], $field !== 'image');
@@ -119,7 +122,7 @@ final class LandingContent
         $content['extra'] = $this->extraSections($savedExtra);
         $content['section_style'] = $this->sectionStyles($savedSectionStyle);
         if ($savedSections !== null) {
-            $content['sections'] = $this->orderSections($savedSections);
+            $content['sections'] = $this->orderSections($savedSections, $content['blocks']);
         }
         // A form keeps exactly the fields the owner left (an empty slot is a removed field); only empty texts follow the language default.
         foreach ($content['forms'] as $i => $form) {
@@ -145,19 +148,19 @@ final class LandingContent
      * @param array<int,mixed> $saved
      * @return list<array{key:string,visible:bool}>
      */
-    private function orderSections(array $saved): array
+    private function orderSections(array $saved, array $blocks = []): array
     {
         $out = [];
         $seen = [];
         foreach ($saved as $row) {
             $key = is_array($row) ? (string) ($row['key'] ?? '') : '';
-            if (!in_array($key, self::SECTION_KEYS, true) || isset($seen[$key])) {
+            if ((!in_array($key, self::SECTION_KEYS, true) && !isset($blocks[$key])) || isset($seen[$key])) {
                 continue;
             }
             $seen[$key] = true;
             $out[] = ['key' => $key, 'visible' => (bool) ($row['visible'] ?? true)];
         }
-        foreach (self::SECTION_KEYS as $key) {
+        foreach (array_merge(self::SECTION_KEYS, array_keys($blocks)) as $key) {
             if (!isset($seen[$key])) {
                 $out[] = ['key' => $key, 'visible' => !in_array($key, self::HIDDEN_BY_DEFAULT, true)];
             }
@@ -177,7 +180,7 @@ final class LandingContent
         $tint = false;
         foreach ($content['sections'] as $i => $section) {
             $key = (string) $section['key'];
-            $empty = match ($key) {
+            $empty = isset($content['blocks'][$key]) ? $this->blockIsEmpty($content['blocks'][$key], $content['forms']) : match ($key) {
                 'stats' => $content['stats'] === [],
                 'features' => $content['features'] === [],
                 'steps' => $content['steps'] === [],
@@ -259,7 +262,10 @@ final class LandingContent
         foreach ((array) ($input['sections'] ?? []) as $key) {
             $order[] = ['key' => (string) $key, 'visible' => !empty($input['section_visible'][(string) $key])];
         }
-        $clean['sections'] = $this->orderSections($order);
+        $rawBlocks = $input['blocks_json'] ?? '';
+        $decoded = is_string($rawBlocks) && strlen($rawBlocks) <= 2000000 ? json_decode($rawBlocks, true, 16) : null;
+        $clean['blocks'] = $this->blocks(is_array($decoded) ? $decoded : []);
+        $clean['sections'] = $this->orderSections($order, $clean['blocks']);
         $clean['section_style'] = $this->sectionStyles(is_array($input['section_style'] ?? null) ? $input['section_style'] : []);
         for ($i = 0; $i < 6; ++$i) {
             $row = is_array($input['custom'][$i] ?? null) ? $input['custom'][$i] : [];
@@ -331,6 +337,7 @@ final class LandingContent
             'faq' => $list(5, fn (int $i): array => ['q' => $line("faq.$i.q"), 'a' => $line("faq.$i.a")]),
             'custom' => array_fill(0, 6, ['title' => '', 'text' => '', 'image' => '', 'button' => '', 'url' => '', 'side' => 'right']),
             'sections' => array_map(static fn (string $key): array => ['key' => $key, 'visible' => !in_array($key, self::HIDDEN_BY_DEFAULT, true)], self::SECTION_KEYS),
+            'blocks' => [],
             'style' => array_fill_keys(self::STYLE_KEYS, ''),
             'section_style' => $this->sectionStyles([]),
             'design' => $this->design([]),
@@ -488,6 +495,66 @@ final class LandingContent
     }
 
     /** @param array<string,mixed> $block */
+    private function blocks(array $input): array
+    {
+        $out = [];
+        foreach ($input as $key => $row) {
+            if (!is_string($key) || preg_match('/^block-[a-f0-9]{16}$/D', $key) !== 1 || !is_array($row)) {
+                continue;
+            }
+            $type = $row['type'] ?? '';
+            if (!is_string($type) || !in_array($type, self::BLOCK_TYPES, true)) {
+                continue;
+            }
+            $block = [
+                'type' => $type,
+                'title' => $this->text($row['title'] ?? '', 200),
+                'text' => $this->text($row['text'] ?? '', 1500),
+                'image' => $this->safeUrl($row['image'] ?? '', false),
+                'button' => $this->text($row['button'] ?? '', 120),
+                'url' => $this->safeUrl($row['url'] ?? '', true),
+                'form' => in_array($row['form'] ?? '', self::FORM_KEYS, true) ? $row['form'] : 'main',
+                'side' => ($row['side'] ?? '') === 'left' ? 'left' : 'right',
+                'tint' => !empty($row['tint']),
+                'items' => [],
+            ];
+            foreach (array_slice(is_array($row['items'] ?? null) ? $row['items'] : [], 0, 12) as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $entry = [
+                    'title' => $this->text($item['title'] ?? '', 200),
+                    'text' => $this->text($item['text'] ?? '', 500),
+                    'value' => $this->text($item['value'] ?? '', 80),
+                    'image' => $this->safeUrl($item['image'] ?? '', false),
+                    'button' => $this->text($item['button'] ?? '', 120),
+                    'url' => $this->safeUrl($item['url'] ?? '', true),
+                ];
+                if (implode('', $entry) !== '') {
+                    $block['items'][] = $entry;
+                }
+            }
+            $out[$key] = $block;
+            if (count($out) >= self::MAX_BLOCKS) {
+                break;
+            }
+        }
+        return $out;
+    }
+
+    private function blockIsEmpty(array $block, array $forms): bool
+    {
+        if ($block['type'] === 'form') {
+            foreach ($forms as $form) {
+                if ($form['key'] === $block['form']) {
+                    return !$form['enabled'];
+                }
+            }
+            return true;
+        }
+        return $block['title'] === '' && $block['text'] === '' && $block['image'] === '' && $block['items'] === [] && $block['button'] === '';
+    }
+
     private function customIsEmpty(array $block): bool
     {
         return trim((string) $block['title'] . (string) $block['text'] . (string) $block['image']) === '';

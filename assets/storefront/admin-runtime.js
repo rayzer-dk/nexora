@@ -3237,6 +3237,7 @@ function initSortableLists() {
           if (number) number.textContent = String(index + 1);
         }
       });
+      if (container.classList.contains('admin-landing-order')) container.dispatchEvent(new Event('change', { bubbles: true }));
       const url = container.dataset.sortableUrl;
       if (!url) return;
       const body = new FormData();
@@ -3554,207 +3555,6 @@ function initProductPickers() {
 }
 
 // Landing page editor: add and remove list items, pick a picture from the library into a field.
-function initLandingEditor() {
-  const library = q('[data-landing-library]');
-  const editor = library?.closest('form');
-  if (library && editor) {
-    const field = (name) => q('select[name="design[' + name + ']"]', editor);
-    const set = (select, value) => {
-      if (!select || !Array.from(select.options).some(option => option.value === value)) return;
-      if (select.value !== value) {
-        select.value = value;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    };
-    const cards = qa('[data-landing-template-preset]', library);
-    const sync = () => cards.forEach(card => {
-      const active = field('preset')?.value === card.dataset.landingTemplatePreset
-        && field('hero_layout')?.value === card.dataset.landingHero
-        && field('features_layout')?.value === card.dataset.landingFeatures
-        && field('spacing')?.value === card.dataset.landingSpacing;
-      card.setAttribute('aria-pressed', String(active));
-    });
-    cards.forEach(card => card.addEventListener('click', () => {
-      set(field('preset'), card.dataset.landingTemplatePreset);
-      set(field('hero_layout'), card.dataset.landingHero);
-      set(field('features_layout'), card.dataset.landingFeatures);
-      set(field('spacing'), card.dataset.landingSpacing);
-      sync();
-    }));
-    editor.addEventListener('change', sync);
-    sync();
-    qa('[data-landing-section-library]', editor).forEach(sectionLibrary => {
-      const section = sectionLibrary.closest('[data-landing-section-options]');
-      if (!section) return;
-      const key = section.dataset.landingSectionOptions;
-      const properties = ['background', 'width', 'align', 'spacing'];
-      const control = property => q('select[name="section_style[' + key + '][' + property + ']"]', section);
-      const options = qa('[data-landing-section-template]', sectionLibrary);
-      const syncSection = () => options.forEach(card => {
-        card.setAttribute('aria-pressed', String(properties.every(property => control(property)?.value === card.dataset[property])));
-      });
-      options.forEach(card => card.addEventListener('click', () => {
-        properties.forEach(property => set(control(property), card.dataset[property]));
-        syncSection();
-      }));
-      section.addEventListener('change', syncSection);
-      syncSection();
-    });
-  }
-  const preview = q('[data-landing-preview]');
-  if (preview) {
-    const form = preview.closest('form');
-    const panel = q('[data-landing-preview-panel]', preview);
-    const frame = q('[data-landing-preview-frame]', preview);
-    const toggle = q('[data-landing-preview-toggle]', preview);
-    const submit = q('[data-landing-preview-submit]', preview);
-    let timer;
-    const refresh = () => {
-      clearTimeout(timer);
-      if (panel && !panel.hidden && form && submit) form.requestSubmit(submit);
-    };
-    const schedule = () => {
-      clearTimeout(timer);
-      if (panel && !panel.hidden) timer = setTimeout(refresh, 600);
-    };
-    toggle?.addEventListener('click', () => {
-      if (!panel) return;
-      panel.hidden = !panel.hidden;
-      toggle.setAttribute('aria-expanded', String(!panel.hidden));
-      if (!panel.hidden) refresh();
-      else clearTimeout(timer);
-    });
-    q('[data-landing-preview-refresh]', preview)?.addEventListener('click', refresh);
-    qa('[data-landing-width]', preview).forEach((button) => button.addEventListener('click', () => {
-      if (frame) frame.style.width = button.dataset.landingWidth || '100%';
-      qa('[data-landing-width]', preview).forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
-    }));
-    form?.addEventListener('submit', (event) => {
-      if (event.submitter !== submit) clearTimeout(timer);
-    });
-    form?.addEventListener('input', schedule);
-    form?.addEventListener('change', schedule);
-    form?.addEventListener('click', (event) => {
-      if (event.target instanceof Element && event.target.closest('[data-landing-add], [data-landing-remove]')) schedule();
-    });
-    form?.addEventListener('dragend', schedule);
-    let focusSection = '';
-    let focusDirection = '';
-    frame?.addEventListener('load', () => {
-      const doc = frame.contentDocument;
-      const order = q('.admin-landing-order', form);
-      if (!doc || !order) return;
-      const sections = Array.from(doc.querySelectorAll('.lp-page > [data-landing-section]'));
-      const row = key => Array.from(order.children).find(item => item.dataset.sortId === key);
-      const keyOf = node => node.dataset.landingSection;
-      let dragging = null;
-      const move = (source, target, after, direction = '') => {
-        const a = row(keyOf(source)), b = row(keyOf(target));
-        if (!a || !b || a === b) return;
-        order.insertBefore(a, after ? b.nextSibling : b);
-        target.parentNode.insertBefore(source, after ? target.nextSibling : target);
-        focusSection = keyOf(source);
-        focusDirection = direction;
-        form.dispatchEvent(new Event('change', { bubbles: true }));
-      };
-      sections.forEach((section) => {
-        const tools = doc.createElement('div');
-        tools.dataset.lpPreviewTools = '';
-        const handle = row(keyOf(section))?.querySelector('.admin-sort-handle')?.cloneNode(true);
-        if (!handle) return;
-        handle.dataset.lpPreviewDrag = '';
-        handle.addEventListener('dragstart', event => {
-          dragging = section;
-          if (event.dataTransfer) {
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', keyOf(section));
-          }
-        });
-        handle.addEventListener('dragend', () => { dragging = null; });
-        section.addEventListener('dragover', event => { if (dragging && dragging !== section) event.preventDefault(); });
-        section.addEventListener('drop', event => {
-          if (!dragging || dragging === section) return;
-          event.preventDefault();
-          const box = section.getBoundingClientRect();
-          move(dragging, section, event.clientY > box.top + box.height / 2);
-          dragging = null;
-        });
-        const step = direction => {
-          const visible = Array.from(section.parentNode.children).filter(el => el.hasAttribute('data-landing-section') && el.getClientRects().length > 0);
-          const target = visible[visible.indexOf(section) + (direction === 'up' ? -1 : 1)];
-          if (target) move(section, target, direction === 'down', direction);
-        };
-        handle.addEventListener('keydown', event => {
-          if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-          event.preventDefault();
-          step(event.key === 'ArrowUp' ? 'up' : 'down');
-        });
-        tools.append(handle);
-        for (const direction of ['up', 'down']) {
-          const button = doc.createElement('button');
-          button.type = 'button';
-          button.dataset.lpPreviewMove = direction;
-          button.textContent = direction === 'up' ? '↑' : '↓';
-          button.setAttribute('aria-label', direction === 'up' ? frame.dataset.moveUp : frame.dataset.moveDown);
-          button.addEventListener('click', () => step(direction));
-          tools.append(button);
-        }
-        section.prepend(tools);
-        if (keyOf(section) === focusSection && focusDirection) tools.querySelector('[data-lp-preview-move="' + focusDirection + '"]')?.focus({ preventScroll: true });
-      });
-      focusSection = '';
-      focusDirection = '';
-    });
-    frame?.addEventListener('load', () => {
-      try {
-        frame.contentDocument?.addEventListener('click', (event) => {
-          const link = event.target instanceof frame.contentWindow.Element ? event.target.closest('a[href]') : null;
-          if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault();
-        });
-      } catch (_) { /* The sandbox prevents cross-origin access. */ }
-    });
-  }
-  qa('[data-landing-list]').forEach((panel) => {
-    const max = Number(panel.dataset.max || 12);
-    const template = q('template[data-landing-template]', panel);
-    const addButton = q('[data-landing-add]', panel);
-    const rows = () => qa('fieldset', panel).filter((node) => node.closest('[data-landing-list]') === panel);
-    const renumber = () => {
-      rows().forEach((row, i) => { const n = q('[data-sort-number]', row); if (n) n.textContent = String(i + 1); });
-      if (addButton) addButton.disabled = rows().length >= max;
-    };
-    addButton?.addEventListener('click', () => {
-      if (!template || rows().length >= max) return;
-      const key = String(Date.now() % 100000000 + rows().length);
-      const holder = document.createElement('div');
-      holder.innerHTML = template.innerHTML.replaceAll('__i__', key);
-      const row = holder.firstElementChild;
-      if (!row) return;
-      (rows().at(-1) ?? template).after(row);
-      renumber();
-      row.querySelector('input, textarea, select')?.focus();
-    });
-    panel.addEventListener('click', (event) => {
-      const remove = event.target instanceof Element ? event.target.closest('[data-landing-remove]') : null;
-      if (!remove) return;
-      remove.closest('fieldset')?.remove();
-      renumber();
-    });
-    renumber();
-  });
-  document.addEventListener('click', async (event) => {
-    const button = event.target instanceof Element ? event.target.closest('[data-landing-pick-image]') : null;
-    if (!button) return;
-    const field = q(button.dataset.landingPickImage || '');
-    if (!(field instanceof HTMLInputElement)) return;
-    try {
-      const { pickMedia } = await import('../admin/features/media-picker.ts');
-      const picked = await pickMedia({ multiple: false });
-      if (picked[0]) { field.value = picked[0].url; field.dispatchEvent(new Event('input', { bubbles: true })); }
-    } catch (error) { console.error('Media picker failed', error); }
-  });
-}
-
 // Quick cache menu in the header: the list (with sizes) is fetched when the menu opens.
 function initCacheMenu() {
   qa('[data-cache-menu]').forEach((menu) => {
@@ -3813,7 +3613,7 @@ initThemeToggle('mc_admin_theme');
 initUserMenu();
 initCacheMenu();
 initSeoTemplates();
-initLandingEditor();
+if (q('[data-landing-preview]')) void import('../admin/features/landing-editor.js').then(({ initLandingEditor }) => initLandingEditor());
 initProductPickers();
 initDatePickers();
 initVariablePicker();

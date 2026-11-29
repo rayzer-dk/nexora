@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="{{ vite_asset('assets/admin/admin-runtime.css', '/assets/admin-runtime.css') }}">
     <script type="module" src="{{ vite_asset('assets/admin/main.ts', '/assets/admin.js') }}"></script>
     {% if feature in ['builder','media'] %}<link rel="stylesheet" href="{{ vite_asset('assets/admin/admin-builder-media.css', '/assets/admin-builder-media.css') }}">{% endif %}
+    {% if feature == 'landing' %}<link rel="stylesheet" href="{{ vite_asset('assets/admin/landing-editor.css', '/assets/landing-editor.css') }}">{% endif %}
 </head>
 <body class="admin-app" data-admin-runtime>
 <div class="admin-shell">

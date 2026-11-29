@@ -46,6 +46,7 @@ export default defineConfig({
         consentCss: 'assets/storefront/consent.css',
         adminRuntimeCss: 'assets/admin/admin-runtime.css',
         adminFeatureCss: 'assets/admin/admin-builder-media.css',
+        adminLandingCss: 'assets/admin/landing-editor.css',
       },
       output: {
         manualChunks(id) {

@@ -1,5 +1,5 @@
 {% import '@storefront/admin/catalog/_shell.html.twig' as shell %}
-{{ shell.start(ui_text('admin.landing.title'),'landing') }}
+{{ shell.start(ui_text('admin.landing.title'),'landing','landing') }}
 <header class="admin-page-header"><div><nav class="admin-breadcrumb" aria-label="{{ ui_text('admin.nav.breadcrumb') }}"><a href="/admin">{{ ui_text('admin_overview') }}</a>{{ ui_icon('chevron-right', 14) }}<span aria-current="page">{{ ui_text('admin.landing.title') }}</span></nav><h1>{{ ui_text('admin.landing.title') }}</h1><p>{{ ui_text('admin.landing.intro') }}</p></div><a class="admin-button" href="{{ landing_slug ? path('storefront_landing_page', {slug: landing_slug}) : '/' }}" target="_blank" rel="noopener">{{ ui_icon('external-link', 14) }} {{ ui_text('admin.landing.open') }}</a></header>
 {% for type in ['success','warning','error'] %}{% for message in app.flashes(type) %}<div class="admin-notice is-{{ type }}" data-toast-source>{{ message }}</div>{% endfor %}{% endfor %}
 <section class="admin-panel" data-landing-pages>
@@ -58,11 +58,40 @@
 <section class="admin-panel"><div class="admin-panel__header"><div><small>{{ ui_text('admin.landing.section') }}</small><h2>{{ ui_text('admin.landing.order') }}</h2></div></div>
 <p class="admin-hint">{{ ui_text('admin.landing.order_hint') }}</p>
 <ul class="admin-landing-order" data-sortable="[data-sortable-item]">
-{% for sec in content.sections %}<li class="admin-landing-order__item" data-sortable-item data-sort-id="{{ sec.key }}">{% include '@storefront/admin/_sort_handle.html.twig' %}<input type="hidden" name="sections[]" value="{{ sec.key }}"><label class="admin-check"><input type="checkbox" name="section_visible[{{ sec.key }}]" value="1"{{ sec.visible ? ' checked' : '' }}><span><strong>{{ ui_text('admin.landing.sec.' ~ sec.key) }}</strong></span></label></li>{% endfor %}
+{% for sec in content.sections %}<li class="admin-landing-order__item" data-sortable-item data-sort-id="{{ sec.key }}">{% include '@storefront/admin/_sort_handle.html.twig' %}<input type="hidden" name="sections[]" value="{{ sec.key }}"><label class="admin-check"><input type="checkbox" name="section_visible[{{ sec.key }}]" value="1"{{ sec.visible ? ' checked' : '' }}><span><strong>{{ content.blocks[sec.key] is defined ? (content.blocks[sec.key].title ?: ui_text('admin.landing.blocks.' ~ content.blocks[sec.key].type)) : ui_text('admin.landing.sec.' ~ sec.key) }}</strong></span></label>{% if content.blocks[sec.key] is not defined %}<button type="button" class="admin-button" data-block-copy-fixed="{{ sec.key }}">{{ ui_text('admin.landing.blocks.duplicate') }}</button>{% endif %}</li>{% endfor %}
 </ul></section>
 
+<section class="admin-panel" data-landing-blocks data-max="24">
+<div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.blocks.title') }}</h2><p>{{ ui_text('admin.landing.blocks.hint') }}</p></div></div>
+<input type="hidden" name="blocks_json" value="{{ content.blocks|json_encode|e('html_attr') }}" data-blocks-json>
+<div class="admin-form-actions"><select data-block-type aria-label="{{ ui_text('admin.landing.blocks.type') }}">{% for type in ['text','split','banner','cards','gallery','pricing','team','partners','faq','stats','steps','reviews','form'] %}<option value="{{ type }}">{{ ui_text('admin.landing.blocks.' ~ type) }}</option>{% endfor %}</select><button type="button" class="admin-button is-primary" data-block-add>{{ ui_icon('plus', 16) }} {{ ui_text('admin.landing.add') }}</button></div>
+<div data-block-list></div>
+<template data-block-template><details class="admin-collapse" data-block><summary><strong data-block-label></strong></summary>
+<div class="admin-form-grid">
+<label><span>{{ ui_text('admin.landing.f.title') }}</span><input data-block-field="title" maxlength="200"></label>
+<label><span>{{ ui_text('admin.landing.blocks.type') }}</span><select data-block-field="type">{% for type in ['text','split','banner','cards','gallery','pricing','team','partners','faq','stats','steps','reviews','form'] %}<option value="{{ type }}">{{ ui_text('admin.landing.blocks.' ~ type) }}</option>{% endfor %}</select></label>
+<label class="is-wide"><span>{{ ui_text('admin.landing.f.text') }}</span><textarea data-block-field="text" maxlength="1500" rows="3"></textarea></label>
+<label class="is-wide"><span>{{ ui_text('admin.landing.f.image') }}</span><input data-block-field="image" maxlength="500"></label>
+<label><span>{{ ui_text('admin.landing.f.button') }}</span><input data-block-field="button" maxlength="120"></label>
+<label><span>{{ ui_text('admin.landing.f.link') }}</span><input data-block-field="url" maxlength="500"></label>
+<label><span>{{ ui_text('admin.landing.custom_side') }}</span><select data-block-field="side"><option value="right">{{ ui_text('admin.landing.side_right') }}</option><option value="left">{{ ui_text('admin.landing.side_left') }}</option></select></label>
+<label><span>{{ ui_text('admin.landing.forms') }}</span><select data-block-field="form">{% for type in ['main','callback','quote','consult'] %}<option value="{{ type }}">{{ ui_text('admin.landing.form_' ~ type) }}</option>{% endfor %}</select></label>
+<label class="admin-check"><input type="checkbox" data-block-field="tint"><span>{{ ui_text('admin.landing.section_style.tint') }}</span></label>
+</div><div data-block-items></div>
+<div class="admin-form-actions"><button type="button" class="admin-button" data-block-item-add>{{ ui_icon('plus', 16) }} {{ ui_text('admin.landing.blocks.add_item') }}</button><button type="button" class="admin-button" data-block-duplicate>{{ ui_text('admin.landing.blocks.duplicate') }}</button><button type="button" class="admin-button" data-block-delete>{{ ui_text('admin.landing.remove') }}</button></div>
+</details></template>
+<template data-block-item-template><fieldset class="admin-form-grid" data-block-item>
+<label><span>{{ ui_text('admin.landing.f.title') }}</span><input data-item-field="title" maxlength="200"></label>
+<label><span>{{ ui_text('admin.landing.f.value') }}</span><input data-item-field="value" maxlength="80"></label>
+<label class="is-wide"><span>{{ ui_text('admin.landing.f.text') }}</span><textarea data-item-field="text" maxlength="500"></textarea></label>
+<label><span>{{ ui_text('admin.landing.f.image') }}</span><input data-item-field="image" maxlength="500"></label>
+<label><span>{{ ui_text('admin.landing.f.button') }}</span><input data-item-field="button" maxlength="120"></label>
+<label><span>{{ ui_text('admin.landing.f.link') }}</span><input data-item-field="url" maxlength="500"></label>
+<button type="button" class="admin-button" data-block-item-delete>{{ ui_text('admin.landing.remove') }}</button></fieldset></template>
+<template data-block-order-template><li class="admin-landing-order__item" data-sortable-item>{% include '@storefront/admin/_sort_handle.html.twig' %}<input type="hidden" name="sections[]"><label class="admin-check"><input type="checkbox" value="1" checked><span><strong data-block-order-label></strong></span></label></li></template>
+</section>
 <section class="admin-panel" data-landing-section-settings><div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.section_style.title') }}</h2><p>{{ ui_text('admin.landing.section_style.hint') }}</p></div></div>
-{% for sec in content.sections %}
+{% for sec in content.sections %}{% if content.blocks[sec.key] is not defined %}
 <details class="admin-collapse" data-landing-section-options="{{ sec.key }}"><summary><strong>{{ ui_text('admin.landing.sec.' ~ sec.key) }}</strong></summary>
 <div class="admin-landing-library admin-landing-library--section" data-landing-section-library>
 {% for variant, config in {compact:{background:'surface',width:'wide',align:'start',spacing:'compact'},normal:{background:'plain',width:'auto',align:'start',spacing:'normal'},airy:{background:'tint',width:'narrow',align:'center',spacing:'airy'}} %}
@@ -76,7 +105,7 @@
 <label><span>{{ ui_text('admin.landing.section_style.' ~ key) }}</span><select name="section_style[{{ sec.key }}][{{ key }}]">{% for option in options %}<option value="{{ option }}"{{ content.section_style[sec.key][key] == option ? ' selected' : '' }}>{{ ui_text('admin.landing.section_style.' ~ option) }}</option>{% endfor %}</select></label>
 {% endfor %}
 </div></details>
-{% endfor %}</section>
+{% endif %}{% endfor %}</section>
 <section class="admin-panel" data-landing-design><div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.design.title') }}</h2><p>{{ ui_text('admin.landing.design.hint') }}</p></div></div>
 <div class="admin-landing-library" data-landing-library>
 {% for preset, settings in {studio:{hero_layout:'split',features_layout:'bento',spacing:'normal'},editorial:{hero_layout:'image',features_layout:'list',spacing:'airy'},business:{hero_layout:'center',features_layout:'grid',spacing:'normal'},classic:{hero_layout:'split',features_layout:'grid',spacing:'compact'}} %}

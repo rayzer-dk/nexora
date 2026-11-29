@@ -61,11 +61,19 @@
 {% if st.accent or st.bg or st.text or st.tint or st.hero_bg %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">:root{ {%- if st.accent %}--mc-color-primary-base:{{ st.accent }};--mc-color-primary:{{ st.accent }};--mc-color-primary-fill:{{ st.accent }};--mc-color-primary-fill-hover:color-mix(in srgb,{{ st.accent }} 82%,#000);--mc-color-primary-contrast:{{ contrast_color(st.accent) }};{% endif %}{% if st.bg %}--mc-color-background:{{ st.bg }};{% endif %}{% if st.text %}--mc-color-text:{{ st.text }};{% endif %}{% if st.tint %}--mc-color-surface-subtle:{{ st.tint }};{% endif %}{% if st.hero_bg %}--lp-hero-bg:{{ st.hero_bg }};{% endif %}{{ ' }' }}</style>{% endif %}
 {% endblock %}
 {% block body %}
-{% if landing_preview|default(false) %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">.lp-page form button,.lp-dialog form button{pointer-events:none} .lp-page a:not([href^="#"]),.lp-header a:not([href^="#"]),.lp-footer a{pointer-events:none}</style>{% endif %}
+{% if landing_preview|default(false) %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">.lp-page form button,.lp-dialog form button{pointer-events:none} .lp-page a:not([href^="#"]),.lp-header a:not([href^="#"]),.lp-footer a{pointer-events:none}
+/* Parent admin editor inserts these controls only into its sandboxed preview. */
+[data-landing-section]:has(> [data-lp-preview-tools]) { position:relative; }
+[data-lp-preview-tools] { position:absolute; z-index:5; inset-block-start:8px; inset-inline-end:8px; display:flex; gap:4px; background:var(--mc-color-surface); padding:4px; border:1px solid var(--mc-color-border); border-radius:var(--mc-radius-md); }
+[data-lp-preview-tools] button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--mc-color-border); border-radius:var(--mc-radius-sm); color:var(--mc-color-text); background:var(--mc-color-surface); cursor:pointer; }
+[data-lp-preview-tools] [data-lp-preview-drag] { cursor:grab; }
+[data-lp-preview-tools] button:focus-visible { outline:2px solid var(--mc-color-primary); }
+
+</style>{% endif %}
 {% set hero_layout = landing.design.hero_layout == 'auto' ? (landing.design.preset == 'business' ? 'center' : (landing.design.preset == 'editorial' ? 'image' : 'split')) : landing.design.hero_layout %}
 {% set features_layout = landing.design.features_layout == 'auto' ? (landing.design.preset == 'studio' ? 'bento' : 'grid') : landing.design.features_layout %}
 <div id="top" class="lp-page" data-lp-preset="{{ landing.design.preset }}" data-lp-hero="{{ hero_layout }}" data-lp-features="{{ features_layout }}" data-lp-spacing="{{ landing.design.spacing }}">
-{% for s in landing.sections %}{% if s.show %}{% include '@storefront/landing/_section.html.twig' %}{% endif %}{% endfor %}
+{% for s in landing.sections %}{% if s.show %}{% if landing.blocks[s.key] is defined %}{% include '@storefront/landing/_block.html.twig' %}{% else %}{% include '@storefront/landing/_section.html.twig' %}{% endif %}{% endif %}{% endfor %}
 {% if landing.design.mobile_cta and landing.hero.primary_label and landing.hero.primary_url %}<div class="lp-mobile-cta"><a class="lp-btn lp-btn--primary" href="{{ landing.hero.primary_url }}">{{ landing.hero.primary_label }}{{ ui_icon('arrow-right', 18) }}</a></div>{% endif %}
 </div>
 {% for form in landing.forms|slice(1) %}{% if form.enabled %}
