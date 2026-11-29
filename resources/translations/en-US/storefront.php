@@ -1695,4 +1695,6 @@ You can still see it while signed in: %url%',
     'php.modules.demo.application.demoseeder.povidomyty_pro_naiavnist' => 'Notify when available',
     'catalog.in_stock' => 'In stock',
     'catalog.out_of_stock' => 'Out of stock',
+    'landing.video.play' => 'Play video',
+    'landing.video.pause' => 'Pause video',
 ];

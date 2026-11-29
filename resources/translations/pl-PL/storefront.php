@@ -985,4 +985,6 @@ return [
     'php.modules.demo.application.demoseeder.povidomyty_pro_naiavnist' => 'Powiadom, gdy będzie dostępny',
     'catalog.in_stock' => 'Dostępny',
     'catalog.out_of_stock' => 'Brak w magazynie',
+    'landing.video.play' => 'Odtwórz wideo',
+    'landing.video.pause' => 'Wstrzymaj wideo',
 ];

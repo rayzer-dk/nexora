@@ -1052,4 +1052,6 @@ return [
     'php.modules.demo.application.demoseeder.povidomyty_pro_naiavnist' => 'Giv mig besked, når den er på lager',
     'catalog.in_stock' => 'På lager',
     'catalog.out_of_stock' => 'Ikke på lager',
+    'landing.video.play' => 'Afspil video',
+    'landing.video.pause' => 'Sæt video på pause',
 ];

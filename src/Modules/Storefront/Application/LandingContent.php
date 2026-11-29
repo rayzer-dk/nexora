@@ -26,7 +26,8 @@ final class LandingContent
     private const TINTABLE = ['features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'gallery', 'pricing', 'team', 'partners', 'form_callback', 'form_quote', 'form_consult'];
     public const DESIGN_OPTIONS = [
         'preset' => ['studio', 'editorial', 'business', 'classic'],
-        'hero_layout' => ['auto', 'split', 'center', 'image'],
+        'hero_layout' => ['auto', 'split', 'center', 'image', 'cover'],
+        'hero_height' => ['normal', 'full'],
         'features_layout' => ['auto', 'grid', 'bento', 'list'],
         'spacing' => ['normal', 'compact', 'airy'],
     ];
@@ -35,6 +36,7 @@ final class LandingContent
         'spacing' => ['auto', 'compact', 'normal', 'airy'],
         'width' => ['auto', 'narrow', 'wide'],
         'align' => ['auto', 'start', 'center'],
+        'devices' => ['all', 'desktop', 'tablet', 'mobile', 'desktop_tablet', 'tablet_mobile', 'desktop_mobile'],
     ];
     public const STYLE_KEYS = ['accent', 'bg', 'text', 'tint', 'hero_bg'];
     /** The request forms of the page: "main" sits in the contact section, the others open as a window from any link to #form-callback, #form-quote or #form-consult. */
@@ -104,6 +106,10 @@ final class LandingContent
             $content['style'][$key] = is_string($savedStyle[$key] ?? null) && preg_match('/^#[0-9A-Fa-f]{6}$/D', $savedStyle[$key]) === 1 ? $savedStyle[$key] : '';
         }
         $content['design'] = $this->design($savedDesign);
+        foreach (['primary_url', 'secondary_url', 'image'] as $field) {
+            $content['hero'][$field] = $this->safeUrl($content['hero'][$field], $field !== 'image');
+        }
+        $content['hero']['video'] = $this->videoUrl($content['hero']['video']);
         $content['extra'] = $this->extraSections($savedExtra);
         $content['section_style'] = $this->sectionStyles($savedSectionStyle);
         if ($savedSections !== null) {
@@ -215,6 +221,7 @@ final class LandingContent
             $clean['hero'][$field] = $this->safeUrl($input['hero'][$field] ?? '', $field !== 'image');
         }
         $clean['design'] = $this->design(is_array($input['design'] ?? null) ? $input['design'] : []);
+        $clean['hero']['video'] = $this->videoUrl($input['hero']['video'] ?? '');
         $clean['extra'] = $this->extraSections(is_array($input['extra'] ?? null) ? $input['extra'] : []);
         foreach (self::LISTS as $group => $max) {
             $rows = [];
@@ -309,7 +316,7 @@ final class LandingContent
         $icons = ['zap', 'shield-check', 'smartphone', 'palette', 'trending-up', 'headset'];
 
         return [
-            'hero' => ['eyebrow' => $line('hero.eyebrow'), 'title' => $line('hero.title'), 'subtitle' => $line('hero.subtitle'), 'primary_label' => $line('hero.primary'), 'primary_url' => '#contact', 'secondary_label' => $line('hero.secondary'), 'secondary_url' => '#how', 'note' => $line('hero.note'), 'image' => ''],
+            'hero' => ['eyebrow' => $line('hero.eyebrow'), 'title' => $line('hero.title'), 'subtitle' => $line('hero.subtitle'), 'primary_label' => $line('hero.primary'), 'primary_url' => '#contact', 'secondary_label' => $line('hero.secondary'), 'secondary_url' => '#how', 'note' => $line('hero.note'), 'image' => '', 'video' => ''],
             'headings' => ['features' => $line('h.features'), 'features_lead' => $line('h.features_lead'), 'steps' => $line('h.steps'), 'reviews' => $line('h.reviews'), 'faq' => $line('h.faq')],
             'features' => $list(6, fn (int $i): array => ['icon' => $icons[$i - 1], 'title' => $line("feature.{$i}.title"), 'text' => $line("feature.$i.text")]),
             'stats' => $list(4, fn (int $i): array => ['value' => $line("stat.$i.value"), 'label' => $line("stat.$i.label")]),
@@ -385,6 +392,18 @@ final class LandingContent
         }
 
         return $ok ? $url : '';
+    }
+
+    /** Decorative video must be a self-hosted MP4 or WebM; no remote trackers or embeds. */
+    private function videoUrl(mixed $value): string
+    {
+        $url = $this->safeUrl($value, false);
+        if (!str_starts_with($url, '/') || str_starts_with($url, '//')) {
+            return '';
+        }
+        $path = parse_url($url, PHP_URL_PATH);
+
+        return is_string($path) && preg_match('/\.(mp4|webm)$/iD', $path) === 1 ? $url : '';
     }
 
     /** @param array<string,mixed> $input

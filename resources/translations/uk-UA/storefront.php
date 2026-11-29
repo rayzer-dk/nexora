@@ -1695,4 +1695,6 @@ return [
     'php.modules.demo.application.demoseeder.povidomyty_pro_naiavnist' => 'Повідомити про наявність',
     'catalog.in_stock' => 'В наявності',
     'catalog.out_of_stock' => 'Немає в наявності',
+    'landing.video.play' => 'Відтворити відео',
+    'landing.video.pause' => 'Призупинити відео',
 ];
