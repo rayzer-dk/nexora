@@ -1,0 +1,39 @@
+{% import '@storefront/admin/catalog/_shell.html.twig' as shell %}
+{{ shell.start(ui_text('admin.system.info.title'),'information') }}
+<header class="admin-page-header">
+    <div><nav class="admin-breadcrumb" aria-label="{{ ui_text('admin.nav.breadcrumb') }}"><a href="/admin">{{ ui_text('admin_overview') }}</a>{{ ui_icon('chevron-right', 14) }}<span aria-current="page">{{ ui_text('admin.system.info.title') }}</span></nav><h1>{{ ui_text('admin.system.info.title') }}</h1><p>{{ ui_text('admin.system.info.intro') }}</p></div>
+    <a class="admin-button" href="{{ path('admin_system_components') }}">{{ ui_icon('file-text', 16) }}<span>{{ ui_text('admin.system.info.json') }}</span></a>
+</header>
+<section class="admin-panel" data-system-information>
+    <div class="admin-panel__header"><h2>{{ ui_text('admin.system.info.runtime') }}</h2><span class="admin-badge">{{ inventory.platform.version }}</span></div>
+    <div class="admin-table-wrap"><table class="admin-table" data-no-search><tbody>
+        <tr><th scope="row">Nexora Commerce</th><td>{{ inventory.platform.version }}</td></tr>
+        <tr><th scope="row">{{ ui_text('admin.system.info.channel') }}</th><td>{{ inventory.platform.channel }}</td></tr>
+        <tr><th scope="row">{{ ui_text('admin.system.info.extension_api') }}</th><td>{{ inventory.platform.extension_api }}</td></tr>
+        <tr><th scope="row">PHP</th><td>{{ inventory.runtime.php }} · {{ inventory.runtime.sapi }}</td></tr>
+        <tr><th scope="row">{{ ui_text('admin.system.info.php_range') }}</th><td>{{ inventory.platform.php_range }}</td></tr>
+        <tr><th scope="row">{{ ui_text('admin.system.info.database') }}</th><td>{{ inventory.database.version }}</td></tr>
+        <tr><th scope="row">{{ ui_text('admin.system.info.driver') }}</th><td>{{ inventory.database.driver }}</td></tr>
+    </tbody></table></div>
+</section>
+<section class="admin-panel">
+    <div class="admin-panel__header"><h2>{{ ui_text('admin.system.info.php_extensions') }}</h2><span class="admin-badge">{{ inventory.php_extensions|length }}</span></div>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>{{ ui_text('admin.system.info.package') }}</th><th>{{ ui_text('admin.system.info.version') }}</th><th>{{ ui_text('admin.system.info.purpose') }}</th></tr></thead><tbody>
+        {% for name,version in inventory.php_extensions %}<tr><td>{{ name }}</td><td>{% if version == 'missing' %}<span class="admin-muted">{{ ui_text('admin.system.info.missing') }}</span>{% else %}{{ version }}{% endif %}</td><td>{{ ui_text(name in inventory.required_extensions ? 'admin.system.info.required' : 'admin.system.info.optional') }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+<section class="admin-panel">
+    <div class="admin-panel__header"><h2>{{ ui_text('admin.system.info.vendored') }}</h2><span class="admin-badge">{{ inventory.vendored|length }}</span></div>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>{{ ui_text('admin.system.info.package') }}</th><th>{{ ui_text('admin.system.info.version') }}</th></tr></thead><tbody>
+        {% for item in inventory.vendored %}<tr><td>{{ item.name }}</td><td>{{ item.version }}</td></tr>{% else %}<tr><td colspan="2">{{ ui_text('admin.system.info.empty') }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% for family, rows in {composer: inventory.php_packages, npm: inventory.js_packages} %}
+<section class="admin-panel" data-component-family="{{ family }}">
+    <div class="admin-panel__header"><div><h2>{{ ui_text('admin.system.info.' ~ family) }}</h2>{% if family == 'npm' %}<p>{{ ui_text('admin.system.info.npm_hint') }}</p>{% endif %}</div><span class="admin-badge">{{ rows|length }}</span></div>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>{{ ui_text('admin.system.info.package') }}</th><th>{{ ui_text('admin.system.info.locked') }}</th>{% if family == 'composer' %}<th>{{ ui_text('admin.system.info.installed') }}</th>{% endif %}<th>{{ ui_text('admin.system.info.purpose') }}</th><th>{{ ui_text('admin.system.info.license') }}</th></tr></thead><tbody>
+        {% for item in rows %}<tr><td><strong>{{ item.name }}</strong><small class="admin-cell-sub">{{ ui_text(item.direct ? 'admin.system.info.direct' : 'admin.system.info.transitive') }}</small></td><td>{{ item.version }}</td>{% if family == 'composer' %}<td>{{ item.installed ?? ui_text('admin.system.info.missing') }}</td>{% endif %}<td>{{ ui_text(item.dev ? 'admin.system.info.development' : 'admin.system.info.production') }}</td><td>{{ item.license ?: '—' }}</td></tr>{% else %}<tr><td colspan="{{ family == 'composer' ? 5 : 4 }}">{{ ui_text('admin.system.info.empty') }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endfor %}
+{{ shell.end() }}

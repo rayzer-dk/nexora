@@ -21,9 +21,14 @@ final class ComponentInventory
     {
         $composer = $this->readJson($this->projectDir . '/composer.json');
         $package = $this->readJson($this->projectDir . '/package.json');
+        $composerLock = $this->readJson($this->projectDir . '/composer.lock');
+        $packageLock = $this->readJson($this->projectDir . '/package-lock.json');
 
         $extensions = [];
-        foreach (['curl', 'fileinfo', 'intl', 'json', 'mbstring', 'openssl', 'pdo', 'sodium'] as $extension) {
+        $requiredExtensions = array_map(static fn (string $name): string => substr($name, 4), array_filter(array_keys($composer['require'] ?? []), static fn (string $name): bool => str_starts_with($name, 'ext-')));
+        $extensionNames = array_unique([...$requiredExtensions, 'redis', 'imagick', 'grpc', 'protobuf', 'Zend OPcache']);
+        sort($extensionNames, SORT_NATURAL | SORT_FLAG_CASE);
+        foreach ($extensionNames as $extension) {
             $extensions[$extension] = extension_loaded($extension)
                 ? (phpversion($extension) ?: 'built-in')
                 : 'missing';
@@ -50,6 +55,50 @@ final class ComponentInventory
         $frontend = [];
         foreach (($package['dependencies'] ?? []) + ($package['devDependencies'] ?? []) as $name => $constraint) {
             $frontend[] = ['name' => (string) $name, 'required' => (string) $constraint];
+        }
+
+        // Preserve the original JSON fields; the expanded inventory distinguishes real PHP
+        // installations from locked build dependencies (node_modules is not shipped).
+        $phpPackages = [];
+        foreach (['packages' => false, 'packages-dev' => true] as $section => $dev) {
+            foreach (($composerLock[$section] ?? []) as $entry) {
+                $name = (string) $entry['name'];
+                $direct = isset($composer['require'][$name]) || isset($composer['require-dev'][$name]);
+                $installed = class_exists(InstalledVersions::class) && InstalledVersions::isInstalled($name)
+                    ? InstalledVersions::getPrettyVersion($name) : null;
+                $phpPackages[] = [
+                    'name' => $name,
+                    'version' => (string) $entry['version'],
+                    'installed' => $installed,
+                    'direct' => $direct,
+                    'dev' => $dev,
+                    'license' => implode(', ', (array) ($entry['license'] ?? [])),
+                ];
+            }
+        }
+        $jsPackages = [];
+        foreach (($packageLock['packages'] ?? []) as $location => $entry) {
+            if ($location === '' || !isset($entry['version'])) {
+                continue;
+            }
+            $name = (string) preg_replace('#^.*node_modules/#', '', (string) $location);
+            $jsPackages[] = [
+                'name' => $name,
+                'location' => (string) $location,
+                'version' => (string) $entry['version'],
+                'direct' => $location === 'node_modules/' . $name && (isset($package['dependencies'][$name]) || isset($package['devDependencies'][$name])),
+                'dev' => !empty($entry['dev']),
+                'license' => (string) ($entry['license'] ?? ''),
+            ];
+        }
+        usort($phpPackages, static fn (array $a, array $b): int => [$a['dev'], !$a['direct'], $a['name']] <=> [$b['dev'], !$b['direct'], $b['name']]);
+        usort($jsPackages, static fn (array $a, array $b): int => [$a['dev'], !$a['direct'], $a['name'], $a['location']] <=> [$b['dev'], !$b['direct'], $b['name'], $b['location']]);
+        $vendored = [];
+        foreach (glob($this->projectDir . '/public/assets/workbox/v*/SHA256.json') ?: [] as $manifest) {
+            $metadata = $this->readJson($manifest);
+            if (isset($metadata['version']) && is_file(dirname($manifest) . '/workbox-sw.js')) {
+                $vendored[] = ['name' => 'Google Workbox', 'version' => (string) $metadata['version']];
+            }
         }
 
         $database = ['driver' => 'unavailable', 'version' => 'unavailable'];
@@ -79,6 +128,10 @@ final class ComponentInventory
             'php_extensions' => $extensions,
             'composer' => $composerRows,
             'frontend' => $frontend,
+            'php_packages' => $phpPackages,
+            'js_packages' => $jsPackages,
+            'vendored' => $vendored,
+            'required_extensions' => $requiredExtensions,
         ];
     }
 
@@ -88,8 +141,11 @@ final class ComponentInventory
             return [];
         }
 
-        $decoded = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-
-        return is_array($decoded) ? $decoded : [];
+        try {
+            $decoded = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+            return is_array($decoded) ? $decoded : [];
+        } catch (Throwable) {
+            return [];
+        }
     }
 }
