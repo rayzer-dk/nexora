@@ -6832,4 +6832,7 @@ return [
     'admin.landing.design.airy' => 'Airy',
     'admin.landing.design.mobile_cta' => 'Mobile bottom action',
     'admin.landing.design.mock' => 'Show illustration when no image is provided',
+    'admin.landing.sec.custom4' => 'Custom block 4',
+    'admin.landing.sec.custom5' => 'Custom block 5',
+    'admin.landing.sec.custom6' => 'Custom block 6',
 ];

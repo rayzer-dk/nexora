@@ -19,10 +19,10 @@ final class LandingContent
     /** Lists the owner can grow and shrink: the most items each may hold. */
     private const LISTS = ['features' => 12, 'stats' => 8, 'steps' => 8, 'reviews' => 12, 'faq' => 20];
     /** Sections of the page in their default order; the owner reorders and hides them. */
-    public const SECTION_KEYS = ['hero', 'stats', 'features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'cta', 'form_callback', 'form_quote', 'form_consult'];
-    private const HIDDEN_BY_DEFAULT = ['custom1', 'custom2', 'custom3', 'form_callback', 'form_quote', 'form_consult'];
+    public const SECTION_KEYS = ['hero', 'stats', 'features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'cta', 'form_callback', 'form_quote', 'form_consult'];
+    private const HIDDEN_BY_DEFAULT = ['custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'form_callback', 'form_quote', 'form_consult'];
     /** Sections that take the alternating tinted background. */
-    private const TINTABLE = ['features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'form_callback', 'form_quote', 'form_consult'];
+    private const TINTABLE = ['features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'form_callback', 'form_quote', 'form_consult'];
     public const DESIGN_OPTIONS = [
         'preset' => ['studio', 'editorial', 'business', 'classic'],
         'hero_layout' => ['auto', 'split', 'center', 'image'],
@@ -144,9 +144,7 @@ final class LandingContent
                 'steps' => $content['steps'] === [],
                 'reviews' => $content['reviews'] === [],
                 'faq' => $content['faq'] === [],
-                'custom1' => trim((string) $content['custom'][0]['title'] . (string) $content['custom'][0]['text'] . (string) $content['custom'][0]['image']) === '',
-                'custom2' => trim((string) $content['custom'][1]['title'] . (string) $content['custom'][1]['text'] . (string) $content['custom'][1]['image']) === '',
-                'custom3' => trim((string) $content['custom'][2]['title'] . (string) $content['custom'][2]['text'] . (string) $content['custom'][2]['image']) === '',
+                'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6' => $this->customIsEmpty($content['custom'][(int) substr($key, 6) - 1]),
                 'form_callback' => !$content['forms'][1]['enabled'],
                 'form_quote' => !$content['forms'][2]['enabled'],
                 'form_consult' => !$content['forms'][3]['enabled'],
@@ -211,7 +209,7 @@ final class LandingContent
             $order[] = ['key' => (string) $key, 'visible' => !empty($input['section_visible'][(string) $key])];
         }
         $clean['sections'] = $this->orderSections($order);
-        for ($i = 0; $i < 3; ++$i) {
+        for ($i = 0; $i < 6; ++$i) {
             $row = is_array($input['custom'][$i] ?? null) ? $input['custom'][$i] : [];
             $clean['custom'][$i] = [
                 'title' => $this->text($row['title'] ?? '', 200),
@@ -280,7 +278,7 @@ final class LandingContent
             'steps' => $list(3, fn (int $i): array => ['title' => $line("step.$i.title"), 'text' => $line("step.$i.text")]),
             'reviews' => $list(3, fn (int $i): array => ['quote' => $line("review.$i.quote"), 'name' => $line("review.$i.name"), 'role' => $line("review.$i.role")]),
             'faq' => $list(5, fn (int $i): array => ['q' => $line("faq.$i.q"), 'a' => $line("faq.$i.a")]),
-            'custom' => array_fill(0, 3, ['title' => '', 'text' => '', 'image' => '', 'button' => '', 'url' => '', 'side' => 'right']),
+            'custom' => array_fill(0, 6, ['title' => '', 'text' => '', 'image' => '', 'button' => '', 'url' => '', 'side' => 'right']),
             'sections' => array_map(static fn (string $key): array => ['key' => $key, 'visible' => !in_array($key, self::HIDDEN_BY_DEFAULT, true)], self::SECTION_KEYS),
             'style' => array_fill_keys(self::STYLE_KEYS, ''),
             'design' => $this->design([]),
@@ -363,6 +361,12 @@ final class LandingContent
         $out['mock'] = (bool) ($input['mock'] ?? true);
 
         return $out;
+    }
+
+    /** @param array<string,mixed> $block */
+    private function customIsEmpty(array $block): bool
+    {
+        return trim((string) $block['title'] . (string) $block['text'] . (string) $block['image']) === '';
     }
 
     private function text(mixed $value, int $max): string

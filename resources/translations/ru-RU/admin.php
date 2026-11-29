@@ -6826,4 +6826,7 @@ return [
     'admin.landing.design.airy' => 'Просторные',
     'admin.landing.design.mobile_cta' => 'Кнопка действия внизу мобильного экрана',
     'admin.landing.design.mock' => 'Показывать иллюстрацию при отсутствии фото',
+    'admin.landing.sec.custom4' => 'Собственный блок 4',
+    'admin.landing.sec.custom5' => 'Собственный блок 5',
+    'admin.landing.sec.custom6' => 'Собственный блок 6',
 ];
