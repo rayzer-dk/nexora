@@ -535,7 +535,10 @@ function initDirtyGuard() {
     const mark = () => { dirty = true; form.classList.add('is-dirty'); };
     form.addEventListener('input', mark, { passive: true });
     form.addEventListener('change', mark, { passive: true });
-    form.addEventListener('submit', () => { dirty = false; form.classList.remove('is-dirty'); });
+    form.addEventListener('submit', (event) => {
+      if (event.submitter?.hasAttribute('data-landing-preview-submit')) return;
+      dirty = false; form.classList.remove('is-dirty');
+    });
     window.addEventListener('beforeunload', (event) => {
       if (!dirty || form.dataset.guardOff === '1') return;
       event.preventDefault();
@@ -3580,6 +3583,9 @@ function initLandingEditor() {
       if (frame) frame.style.width = button.dataset.landingWidth || '100%';
       qa('[data-landing-width]', preview).forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
     }));
+    form?.addEventListener('submit', (event) => {
+      if (event.submitter !== submit) clearTimeout(timer);
+    });
     form?.addEventListener('input', schedule);
     form?.addEventListener('change', schedule);
     form?.addEventListener('click', (event) => {

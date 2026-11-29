@@ -40,10 +40,15 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
     await pricing.locator('[data-landing-add]').click();
     await pricing.locator('input[name$="[title]"]').last().fill('Professional');
     await pricing.locator('input[name$="[value]"]').fill('99 EUR');
+    const section = page.locator('[data-landing-section-options="pricing"]');
+    await section.locator('summary').click();
+    await section.locator('select[name="section_style[pricing][spacing]"]').selectOption('compact');
+    await section.locator('select[name="section_style[pricing][width]"]').selectOption('narrow');
     await page.locator('[data-landing-preview-toggle]').click();
     const preview = page.frameLocator('[data-landing-preview-frame]');
     await expect(preview.locator('.lp-hero h1')).toHaveText(marker);
     await expect(preview.locator('#pricing')).toContainText('99 EUR');
+    await expect(preview.locator('#pricing')).toHaveAttribute('style', /--lp-content-width:820px/);
     await page.locator('[data-landing-width="390px"]').click();
     await expect(page.locator('[data-landing-preview-frame]')).toHaveCSS('width', '390px');
     const publicPage = await page.context().newPage();
@@ -62,6 +67,7 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
     await expect(page.locator('.lp-page')).toHaveAttribute('data-lp-features', 'list');
     await expect(page.locator('#pricing')).toContainText('Professional');
     await expect(page.locator('#pricing')).toContainText('99 EUR');
+    await expect(page.locator('#pricing')).toHaveAttribute('style', /--lp-content-width:820px/);
 
     // Reset restores the translated default.
     await page.goto('/admin/appearance/landing?locale=uk-UA', { waitUntil: 'domcontentloaded' });

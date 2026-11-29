@@ -30,6 +30,12 @@ final class LandingContent
         'features_layout' => ['auto', 'grid', 'bento', 'list'],
         'spacing' => ['normal', 'compact', 'airy'],
     ];
+    private const SECTION_STYLE_OPTIONS = [
+        'background' => ['auto', 'surface', 'tint', 'plain'],
+        'spacing' => ['auto', 'compact', 'normal', 'airy'],
+        'width' => ['auto', 'narrow', 'wide'],
+        'align' => ['auto', 'start', 'center'],
+    ];
     public const STYLE_KEYS = ['accent', 'bg', 'text', 'tint', 'hero_bg'];
     /** The request forms of the page: "main" sits in the contact section, the others open as a window from any link to #form-callback, #form-quote or #form-consult. */
     public const FORM_KEYS = ['main', 'callback', 'quote', 'consult'];
@@ -76,6 +82,8 @@ final class LandingContent
             unset($saved[$group]);
         }
         $savedSections = is_array($saved['sections'] ?? null) ? $saved['sections'] : null;
+        $savedSectionStyle = is_array($saved['section_style'] ?? null) ? $saved['section_style'] : [];
+        unset($saved['section_style']);
         $savedCustom = is_array($saved['custom'] ?? null) ? array_values($saved['custom']) : null;
         $savedStyle = is_array($saved['style'] ?? null) ? $saved['style'] : [];
         $savedDesign = is_array($saved['design'] ?? null) ? $saved['design'] : [];
@@ -97,6 +105,7 @@ final class LandingContent
         }
         $content['design'] = $this->design($savedDesign);
         $content['extra'] = $this->extraSections($savedExtra);
+        $content['section_style'] = $this->sectionStyles($savedSectionStyle);
         if ($savedSections !== null) {
             $content['sections'] = $this->orderSections($savedSections);
         }
@@ -238,6 +247,7 @@ final class LandingContent
             $order[] = ['key' => (string) $key, 'visible' => !empty($input['section_visible'][(string) $key])];
         }
         $clean['sections'] = $this->orderSections($order);
+        $clean['section_style'] = $this->sectionStyles(is_array($input['section_style'] ?? null) ? $input['section_style'] : []);
         for ($i = 0; $i < 6; ++$i) {
             $row = is_array($input['custom'][$i] ?? null) ? $input['custom'][$i] : [];
             $clean['custom'][$i] = [
@@ -309,6 +319,7 @@ final class LandingContent
             'custom' => array_fill(0, 6, ['title' => '', 'text' => '', 'image' => '', 'button' => '', 'url' => '', 'side' => 'right']),
             'sections' => array_map(static fn (string $key): array => ['key' => $key, 'visible' => !in_array($key, self::HIDDEN_BY_DEFAULT, true)], self::SECTION_KEYS),
             'style' => array_fill_keys(self::STYLE_KEYS, ''),
+            'section_style' => $this->sectionStyles([]),
             'design' => $this->design([]),
             'extra' => $this->extraSections([]),
             'cta' => ['title' => $line('cta.title'), 'text' => $line('cta.text'), 'button' => $line('cta.button')],
@@ -432,6 +443,23 @@ final class LandingContent
         }
 
         return $out;
+    }
+
+    /** @param array<string,mixed> $input
+     * @return array<string,array<string,string>>
+     */
+    private function sectionStyles(array $input): array
+    {
+        $styles = [];
+        foreach (self::SECTION_KEYS as $key) {
+            $row = is_array($input[$key] ?? null) ? $input[$key] : [];
+            foreach (self::SECTION_STYLE_OPTIONS as $property => $allowed) {
+                $value = $row[$property] ?? null;
+                $styles[$key][$property] = is_string($value) && in_array($value, $allowed, true) ? $value : 'auto';
+            }
+        }
+
+        return $styles;
     }
 
     /** @param array<string,mixed> $block */

@@ -1,7 +1,12 @@
 {#- One section of the landing page, chosen by its key (s.key); the owner sets the order and visibility in Appearance -> Landing. Needs: s, landing. -#}
 {% import '@storefront/landing/_macros.html.twig' as lp %}
+{% set design = landing.section_style[s.key] %}
+{% set backgrounds = {surface:'var(--mc-color-surface)', tint:'var(--mc-color-surface-subtle)', plain:'var(--mc-color-background)'} %}
+{% set spaces = {compact:'clamp(2rem,4vw,4rem)',normal:'clamp(3.5rem,7vw,7rem)',airy:'clamp(4rem,9vw,9rem)'} %}
+{% set widths = {narrow:'820px',wide:'1440px'} %}
+{% set section_style %}{% if backgrounds[design.background] is defined %}background:{{ backgrounds[design.background] }};{% endif %}{% if spaces[design.spacing] is defined %}padding-block:{{ spaces[design.spacing] }};{% endif %}{% if widths[design.width] is defined %}--lp-content-width:{{ widths[design.width] }};{% endif %}{% if design.align in ['start','center'] %}--lp-align:{{ design.align }};{% endif %}{% endset %}
 {% if s.key == 'hero' %}
-<section class="lp-hero{{ not landing.hero.image and not landing.design.mock ? ' lp-hero--text-only' : '' }}{{ landing.hero.image ? ' lp-hero--has-image' : '' }}">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-hero{{ not landing.hero.image and not landing.design.mock ? ' lp-hero--text-only' : '' }}{{ landing.hero.image ? ' lp-hero--has-image' : '' }}">
     <div class="lp-wrap lp-hero__grid">
         <div class="lp-hero__copy">
             {% if landing.hero.eyebrow %}<span class="lp-pill">{{ ui_icon('sparkles', 14) }}{{ landing.hero.eyebrow }}</span>{% endif %}
@@ -32,12 +37,12 @@
 </section>
 
 {% elseif s.key == 'stats' %}
-<section class="lp-stats" aria-label="{{ landing.headings.features }}">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-stats" aria-label="{{ landing.headings.features }}">
     <div class="lp-wrap lp-stats__grid">{% for stat in landing.stats %}<div><strong>{{ stat.value }}</strong><span>{{ stat.label }}</span></div>{% endfor %}</div>
 </section>
 
 {% elseif s.key == 'features' %}
-<section class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="features">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="features">
     <div class="lp-wrap">
         <header class="lp-section__head"><h2>{{ landing.headings.features }}</h2><p>{{ landing.headings.features_lead }}</p></header>
         <div class="lp-features">{% for f in landing.features %}<article class="lp-card"><span class="lp-card__icon" aria-hidden="true">{{ ui_icon(f.icon, 22) }}</span><h3>{{ f.title }}</h3><p>{{ f.text }}</p></article>{% endfor %}</div>
@@ -45,7 +50,7 @@
 </section>
 
 {% elseif s.key == 'steps' %}
-<section class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="how">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="how">
     <div class="lp-wrap">
         <header class="lp-section__head"><h2>{{ landing.headings.steps }}</h2></header>
         <ol class="lp-steps">{% for step in landing.steps %}<li><span class="lp-steps__n">{{ loop.index }}</span><h3>{{ step.title }}</h3><p>{{ step.text }}</p></li>{% endfor %}</ol>
@@ -53,7 +58,7 @@
 </section>
 
 {% elseif s.key == 'reviews' %}
-<section class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="reviews">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="reviews">
     <div class="lp-wrap">
         <header class="lp-section__head"><h2>{{ landing.headings.reviews }}</h2></header>
         <div class="lp-reviews">{% for r in landing.reviews %}<figure class="lp-review"><span class="lp-review__stars" aria-hidden="true">{% for i in 1..5 %}{{ ui_icon('star-filled', 16) }}{% endfor %}</span><blockquote>{{ r.quote }}</blockquote><figcaption><span class="lp-avatar" aria-hidden="true">{{ r.name|first|upper }}</span><span><strong>{{ r.name }}</strong><small>{{ r.role }}</small></span></figcaption></figure>{% endfor %}</div>
@@ -61,7 +66,7 @@
 </section>
 
 {% elseif s.key == 'faq' %}
-<section class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="faq">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="faq">
     <div class="lp-wrap lp-wrap--narrow">
         <header class="lp-section__head"><h2>{{ landing.headings.faq }}</h2></header>
         <div class="lp-faq">{% for item in landing.faq %}<details{{ loop.first ? ' open' : '' }}><summary>{{ item.q }}{{ ui_icon('chevron-down', 18) }}</summary><p>{{ item.a }}</p></details>{% endfor %}</div>
@@ -70,7 +75,7 @@
 
 {% elseif s.key in ['gallery', 'pricing', 'team', 'partners'] %}
 {% set group = landing.extra[s.key] %}
-<section class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="{{ s.key }}">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="{{ s.key }}">
     <div class="lp-wrap">
         {% if group.title or group.text %}<header class="lp-section__head">{% if group.title %}<h2>{{ group.title }}</h2>{% endif %}{% if group.text %}<p>{{ group.text }}</p>{% endif %}</header>{% endif %}
         <div class="lp-reviews">
@@ -88,7 +93,7 @@
 </section>
 
 {% elseif s.key == 'cta' %}
-<section class="lp-section lp-contact" id="contact">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section lp-contact" id="contact">
     <div class="lp-wrap">
         <div class="lp-cta">
             <div class="lp-cta__copy"><h2>{{ landing.cta.title }}</h2><p>{{ landing.cta.text }}</p></div>
@@ -107,7 +112,7 @@
 </section>
 {% elseif s.key starts with 'custom' %}
 {% set block = landing.custom[(s.key|slice(6)) - 1] %}
-<section class="lp-section lp-custom{{ s.tint ? ' lp-section--tint' : '' }}" id="{{ s.key }}">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section lp-custom{{ s.tint ? ' lp-section--tint' : '' }}" id="{{ s.key }}">
     <div class="lp-wrap lp-custom__grid{{ block.image ? ' has-image lp-custom--' ~ block.side : '' }}">
         {% if block.image %}<div class="lp-custom__media"><img src="{{ block.image }}" alt="{{ block.title }}" width="720" height="520" loading="lazy" decoding="async"></div>{% endif %}
         <div class="lp-custom__copy">
@@ -120,7 +125,7 @@
 {% elseif s.key starts with 'form_' %}
 {% set fkey = s.key|replace({'form_': ''}) %}
 {% for form in landing.forms %}{% if form.key == fkey and form.enabled %}
-<section class="lp-section lp-inline-form{{ s.tint ? ' lp-section--tint' : '' }}" id="form-{{ form.key }}-section">
+<section data-landing-section="{{ s.key }}"{% if section_style|trim %} style="{{ section_style }}"{% endif %} class="lp-section lp-inline-form{{ s.tint ? ' lp-section--tint' : '' }}" id="form-{{ form.key }}-section">
     <div class="lp-wrap lp-wrap--narrow">
         <form class="lp-form" method="post" action="/contact/send" data-cw-form><input type="hidden" name="_token" value="{{ csrf_token('contact_form') }}">
             <h3>{{ form.title }}</h3>

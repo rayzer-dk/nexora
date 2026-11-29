@@ -3,7 +3,7 @@
 <header class="admin-page-header"><div><nav class="admin-breadcrumb" aria-label="{{ ui_text('admin.nav.breadcrumb') }}"><a href="/admin">{{ ui_text('admin_overview') }}</a>{{ ui_icon('chevron-right', 14) }}<span aria-current="page">{{ ui_text('admin.landing.title') }}</span></nav><h1>{{ ui_text('admin.landing.title') }}</h1><p>{{ ui_text('admin.landing.intro') }}</p></div><a class="admin-button" href="/" target="_blank" rel="noopener">{{ ui_icon('external-link', 14) }} {{ ui_text('admin.landing.open') }}</a></header>
 {% for type in ['success','warning','error'] %}{% for message in app.flashes(type) %}<div class="admin-notice is-{{ type }}" data-toast-source>{{ message }}</div>{% endfor %}{% endfor %}
 {% import '@storefront/admin/_lang_tabs.html.twig' as langs %}{% set lang_tabs = [] %}{% for tab in store_lang_tabs() %}{% if tab.code in locales %}{% set lang_tabs = lang_tabs|merge([tab|merge({current: tab.code == locale, done: true, href: path('admin_appearance_landing', {locale: tab.code})})]) %}{% endif %}{% endfor %}{% if lang_tabs|length > 1 %}<div class="admin-panel admin-panel--tabs">{{ langs.bar(lang_tabs) }}</div>{% endif %}
-<form method="post" action="{{ path('admin_appearance_landing_save') }}">
+<form method="post" action="{{ path('admin_appearance_landing_save') }}" data-default-submit="[data-landing-save]" data-dirty-guard>
 <input type="hidden" name="_token" value="{{ csrf_token('admin_landing') }}"><input type="hidden" name="locale" value="{{ locale }}">
 <section class="admin-panel" data-landing-preview>
     <div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.preview.title') }}</h2><p>{{ ui_text('admin.landing.preview.hint') }}</p></div><button type="button" class="admin-button" data-landing-preview-toggle aria-expanded="false" aria-controls="landing-preview-panel">{{ ui_icon('eye', 16) }} {{ ui_text('admin.landing.preview.title') }}</button></div>
@@ -41,6 +41,15 @@
 {% for sec in content.sections %}<li class="admin-landing-order__item" data-sortable-item data-sort-id="{{ sec.key }}">{% include '@storefront/admin/_sort_handle.html.twig' %}<input type="hidden" name="sections[]" value="{{ sec.key }}"><label class="admin-check"><input type="checkbox" name="section_visible[{{ sec.key }}]" value="1"{{ sec.visible ? ' checked' : '' }}><span><strong>{{ ui_text('admin.landing.sec.' ~ sec.key) }}</strong></span></label></li>{% endfor %}
 </ul></section>
 
+<section class="admin-panel" data-landing-section-settings><div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.section_style.title') }}</h2><p>{{ ui_text('admin.landing.section_style.hint') }}</p></div></div>
+{% for sec in content.sections %}
+<details class="admin-collapse" data-landing-section-options="{{ sec.key }}"><summary><strong>{{ ui_text('admin.landing.sec.' ~ sec.key) }}</strong></summary>
+<div class="admin-form-grid">
+{% for key, options in {background:['auto','surface','tint','plain'],spacing:['auto','compact','normal','airy'],width:['auto','narrow','wide'],align:['auto','start','center']} %}
+<label><span>{{ ui_text('admin.landing.section_style.' ~ key) }}</span><select name="section_style[{{ sec.key }}][{{ key }}]">{% for option in options %}<option value="{{ option }}"{{ content.section_style[sec.key][key] == option ? ' selected' : '' }}>{{ ui_text('admin.landing.section_style.' ~ option) }}</option>{% endfor %}</select></label>
+{% endfor %}
+</div></details>
+{% endfor %}</section>
 <section class="admin-panel" data-landing-design><div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.design.title') }}</h2><p>{{ ui_text('admin.landing.design.hint') }}</p></div></div>
 <div class="admin-form-grid">
 {% for key, options in {preset: ['studio','editorial','business','classic'], hero_layout: ['auto','split','center','image'], features_layout: ['auto','grid','bento','list'], spacing: ['normal','compact','airy']} %}
@@ -116,6 +125,6 @@
 <td><input name="forms[{{ fi }}][fields][{{ ff }}][options]" maxlength="400" value="{{ f.options }}" placeholder="A|B|C"></td></tr>{% endfor %}
 </tbody></table></div></details>
 {% endfor %}</section>
-<div class="admin-form-actions"><button class="admin-button is-primary" type="submit">{{ ui_icon('check', 18) }} {{ ui_text('admin.blog.save') }}</button><button class="admin-button" type="submit" name="reset" value="1" formnovalidate data-confirm="{{ ui_text('admin.landing.reset_confirm') }}">{{ ui_icon('refresh-cw', 16) }} {{ ui_text('admin.landing.reset') }}</button></div>
+<div class="admin-form-actions"><button class="admin-button is-primary" type="submit" data-landing-save>{{ ui_icon('check', 18) }} {{ ui_text('admin.blog.save') }}</button><button class="admin-button" type="submit" name="reset" value="1" formnovalidate data-confirm="{{ ui_text('admin.landing.reset_confirm') }}">{{ ui_icon('refresh-cw', 16) }} {{ ui_text('admin.landing.reset') }}</button></div>
 </form>
 {{ shell.end() }}
