@@ -74,7 +74,7 @@ final class LandingContent
     /** @param array<string,mixed> $saved
      * @return array<string,mixed>
      */
-    private function fromSaved(string $locale, array $saved): array
+    public function fromSaved(string $locale, array $saved): array
     {
         $defaults = $this->defaults($locale);
         $savedForms = is_array($saved['forms'] ?? null) ? $saved['forms'] : [];
@@ -213,7 +213,7 @@ final class LandingContent
     /** @param array<string,mixed> $input
      * @return array<string,mixed>
      */
-    private function clean(string $locale, array $input): array
+    public function clean(string $locale, array $input): array
     {
         $defaults = $this->defaults($locale);
         $clean = [];

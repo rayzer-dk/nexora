@@ -1,10 +1,30 @@
 {% import '@storefront/admin/catalog/_shell.html.twig' as shell %}
 {{ shell.start(ui_text('admin.landing.title'),'landing') }}
-<header class="admin-page-header"><div><nav class="admin-breadcrumb" aria-label="{{ ui_text('admin.nav.breadcrumb') }}"><a href="/admin">{{ ui_text('admin_overview') }}</a>{{ ui_icon('chevron-right', 14) }}<span aria-current="page">{{ ui_text('admin.landing.title') }}</span></nav><h1>{{ ui_text('admin.landing.title') }}</h1><p>{{ ui_text('admin.landing.intro') }}</p></div><a class="admin-button" href="/" target="_blank" rel="noopener">{{ ui_icon('external-link', 14) }} {{ ui_text('admin.landing.open') }}</a></header>
+<header class="admin-page-header"><div><nav class="admin-breadcrumb" aria-label="{{ ui_text('admin.nav.breadcrumb') }}"><a href="/admin">{{ ui_text('admin_overview') }}</a>{{ ui_icon('chevron-right', 14) }}<span aria-current="page">{{ ui_text('admin.landing.title') }}</span></nav><h1>{{ ui_text('admin.landing.title') }}</h1><p>{{ ui_text('admin.landing.intro') }}</p></div><a class="admin-button" href="{{ landing_slug ? path('storefront_landing_page', {slug: landing_slug}) : '/' }}" target="_blank" rel="noopener">{{ ui_icon('external-link', 14) }} {{ ui_text('admin.landing.open') }}</a></header>
 {% for type in ['success','warning','error'] %}{% for message in app.flashes(type) %}<div class="admin-notice is-{{ type }}" data-toast-source>{{ message }}</div>{% endfor %}{% endfor %}
-{% import '@storefront/admin/_lang_tabs.html.twig' as langs %}{% set lang_tabs = [] %}{% for tab in store_lang_tabs() %}{% if tab.code in locales %}{% set lang_tabs = lang_tabs|merge([tab|merge({current: tab.code == locale, done: true, href: path('admin_appearance_landing', {locale: tab.code})})]) %}{% endif %}{% endfor %}{% if lang_tabs|length > 1 %}<div class="admin-panel admin-panel--tabs">{{ langs.bar(lang_tabs) }}</div>{% endif %}
-<form method="post" action="{{ path('admin_appearance_landing_save') }}" data-default-submit="[data-landing-save]" data-dirty-guard>
+<section class="admin-panel" data-landing-pages>
+<div class="admin-panel__header"><h2>{{ ui_text('admin.landing.pages.title') }}</h2></div>
+<div class="admin-form-actions"><a class="admin-button{{ not landing_slug ? ' is-primary' : '' }}" href="{{ path('admin_appearance_landing', {locale: locale, store_id: landing_store}) }}">{{ ui_text('admin.landing.pages.home') }}</a>
+{% for item in landing_pages %}<a class="admin-button{{ landing_slug == item.slug ? ' is-primary' : '' }}" href="{{ path('admin_appearance_landing', {locale: locale, page: item.slug, store_id: landing_store}) }}">{{ item.name }} · /landing/{{ item.slug }}</a>{% endfor %}</div>
+{% if admin_can('appearance.manage') %}<form method="post" action="{{ path('admin_appearance_landing_create', {store_id: landing_store}) }}" class="admin-form-grid">
 <input type="hidden" name="_token" value="{{ csrf_token('admin_landing') }}"><input type="hidden" name="locale" value="{{ locale }}">
+<label><span>{{ ui_text('admin.landing.pages.name') }}</span><input name="name" maxlength="120" required></label>
+<label><span>{{ ui_text('admin.landing.pages.slug') }}</span><input name="slug" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="summer-offer" required></label>
+<div class="admin-form-actions"><button class="admin-button is-primary" type="submit">{{ ui_icon('plus', 16) }} {{ ui_text('admin.landing.pages.create') }}</button></div>
+</form>{% endif %}</section>
+{% import '@storefront/admin/_lang_tabs.html.twig' as langs %}{% set lang_tabs = [] %}{% for tab in store_lang_tabs() %}{% if tab.code in locales %}{% set lang_tabs = lang_tabs|merge([tab|merge({current: tab.code == locale, done: true, href: path('admin_appearance_landing', {locale: tab.code, page: landing_slug, store_id: landing_store})})]) %}{% endif %}{% endfor %}{% if lang_tabs|length > 1 %}<div class="admin-panel admin-panel--tabs">{{ langs.bar(lang_tabs) }}</div>{% endif %}
+<form method="post" action="{{ path('admin_appearance_landing_save', landing_slug ? {store_id: landing_store} : {}) }}" data-default-submit="[data-landing-save]" data-dirty-guard>
+<input type="hidden" name="_token" value="{{ csrf_token('admin_landing') }}"><input type="hidden" name="locale" value="{{ locale }}">
+<input type="hidden" name="page" value="{{ landing_slug }}">
+{% if landing_slug %}<section class="admin-panel" data-landing-publication>
+<div class="admin-panel__header"><h2>{{ ui_text('admin.landing.pages.publication') }}</h2><code>/landing/{{ landing_slug }}</code></div>
+<div class="admin-form-grid">
+<label><span>{{ ui_text('admin.landing.pages.seo_title') }}</span><input name="seo[title]" maxlength="200" value="{{ landing_variant.seo.title|default('') }}"></label>
+<label><span>{{ ui_text('admin.landing.pages.seo_description') }}</span><textarea name="seo[description]" maxlength="320">{{ landing_variant.seo.description|default('') }}</textarea></label>
+<label class="admin-check"><input type="checkbox" name="published" value="1"{{ landing_variant.published|default(false) ? ' checked' : '' }}><span>{{ ui_text('admin.landing.pages.published') }}</span></label>
+<label class="admin-check"><input type="checkbox" name="seo[index]" value="1"{{ landing_variant.seo.index|default(false) ? ' checked' : '' }}><span>{{ ui_text('admin.landing.pages.index') }}</span></label>
+</div><p class="admin-hint">{{ ui_text('admin.landing.pages.publish_hint') }}</p>
+</section>{% endif %}
 <section class="admin-panel" data-landing-preview>
     <div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.preview.title') }}</h2><p>{{ ui_text('admin.landing.preview.hint') }}</p></div><button type="button" class="admin-button" data-landing-preview-toggle aria-expanded="false" aria-controls="landing-preview-panel">{{ ui_icon('eye', 16) }} {{ ui_text('admin.landing.preview.title') }}</button></div>
     <div id="landing-preview-panel" hidden data-landing-preview-panel>
@@ -16,7 +36,7 @@
         </div>
         <iframe name="landing-preview-frame" data-landing-preview-frame data-move-up="{{ ui_text('admin.landing.design.move_up') }}" data-move-down="{{ ui_text('admin.landing.design.move_down') }}" title="{{ ui_text('admin.landing.preview.title') }}" sandbox="allow-same-origin" style="display:block;width:100%;max-width:100%;height:640px;margin-inline:auto;border:1px solid var(--mc-color-border);border-radius:8px"></iframe>
     </div>
-    <button type="submit" name="preview" value="1" formmethod="post" formaction="{{ path('admin_appearance_landing_preview') }}" formtarget="landing-preview-frame" formnovalidate data-landing-preview-submit hidden></button>
+    <button type="submit" name="preview" value="1" formmethod="post" formaction="{{ path('admin_appearance_landing_preview', landing_slug ? {store_id: landing_store} : {}) }}" formtarget="landing-preview-frame" formnovalidate data-landing-preview-submit hidden></button>
 </section>
 
 {% macro sort_row(i, n, inner) %}<fieldset class="admin-form-grid"><legend>{% include '@storefront/admin/_sort_handle.html.twig' %}<span data-sort-number>{{ n }}</span><button type="button" class="admin-icon-button is-sm" data-landing-remove aria-label="{{ ui_text('admin.landing.remove')|e('html_attr') }}" title="{{ ui_text('admin.landing.remove')|e('html_attr') }}">{{ ui_icon('trash-2', 14) }}</button></legend>{{ inner }}</fieldset>{% endmacro %}
