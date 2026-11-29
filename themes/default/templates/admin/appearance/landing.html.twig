@@ -12,6 +12,14 @@
 {% macro steps_inner(i, f) %}<label><span>{{ ui_text('admin.landing.f.title') }}</span><input name="steps[{{ i }}][title]" maxlength="200" value="{{ f.title }}"></label><label class="is-wide"><span>{{ ui_text('admin.landing.f.text') }}</span><input name="steps[{{ i }}][text]" maxlength="500" value="{{ f.text }}"></label>{% endmacro %}
 {% macro reviews_inner(i, f) %}<label class="is-wide"><span>{{ ui_text('admin.landing.f.quote') }}</span><textarea name="reviews[{{ i }}][quote]" rows="2" maxlength="500">{{ f.quote }}</textarea></label><label><span>{{ ui_text('admin.landing.f.name') }}</span><input name="reviews[{{ i }}][name]" maxlength="120" value="{{ f.name }}"></label><label><span>{{ ui_text('admin.landing.f.role') }}</span><input name="reviews[{{ i }}][role]" maxlength="120" value="{{ f.role }}"></label>{% endmacro %}
 {% macro faq_inner(i, f) %}<label><span>{{ ui_text('admin.landing.f.q') }}</span><input name="faq[{{ i }}][q]" maxlength="200" value="{{ f.q }}"></label><label><span>{{ ui_text('admin.landing.f.a') }}</span><input name="faq[{{ i }}][a]" maxlength="500" value="{{ f.a }}"></label>{% endmacro %}
+{% macro extra_inner(key, i, item) %}
+<label><span>{{ ui_text('admin.landing.f.title') }}</span><input name="extra[{{ key }}][items][{{ i }}][title]" value="{{ item.title }}" maxlength="200"></label>
+{% if key in ['pricing','team'] %}<label><span>{{ ui_text('admin.landing.extra.' ~ (key == 'pricing' ? 'price' : 'role')) }}</span><input name="extra[{{ key }}][items][{{ i }}][value]" value="{{ item.value }}" maxlength="80"></label>{% endif %}
+{% if key != 'pricing' %}<label class="is-wide"><span>{{ ui_text('admin.landing.f.image') }}</span><span class="admin-input-row"><input name="extra[{{ key }}][items][{{ i }}][image]" id="landing-extra-{{ key }}-{{ i }}" value="{{ item.image }}" maxlength="500"><button type="button" class="admin-button" data-landing-pick-image="#landing-extra-{{ key }}-{{ i }}">{{ ui_icon('folder-open', 16) }} {{ ui_text('admin.landing.pick_image') }}</button></span></label>{% endif %}
+<label class="is-wide"><span>{{ ui_text('admin.landing.f.text') }}</span><textarea name="extra[{{ key }}][items][{{ i }}][text]" rows="3" maxlength="500">{{ item.text }}</textarea></label>
+<label><span>{{ ui_text('admin.landing.f.button') }}</span><input name="extra[{{ key }}][items][{{ i }}][button]" value="{{ item.button }}" maxlength="120"></label>
+<label><span>{{ ui_text('admin.landing.f.link') }}</span><input name="extra[{{ key }}][items][{{ i }}][url]" value="{{ item.url }}" maxlength="500"></label>
+{% endmacro %}
 {% macro list_panel(group, heading, max, rows, template, as_grid) %}<section class="admin-panel" data-sortable="fieldset" data-landing-list="{{ group }}" data-max="{{ max }}"><div class="admin-panel__header"><div><small>{{ ui_text('admin.landing.section') }}</small><h2>{{ heading }}</h2></div></div>{{ rows }}<template data-landing-template>{{ template }}</template><div class="admin-form-actions"><button type="button" class="admin-button" data-landing-add>{{ ui_icon('plus', 16) }} {{ ui_text('admin.landing.add') }}</button><small class="admin-hint">{{ ui_text('admin.landing.add_hint', {max: max}) }}</small></div></section>{% endmacro %}
 
 <section class="admin-panel"><div class="admin-panel__header"><div><small>{{ ui_text('admin.landing.section') }}</small><h2>{{ ui_text('admin.landing.order') }}</h2></div></div>
@@ -47,6 +55,17 @@
 {{ _self.list_panel('reviews', ui_text('admin.landing.reviews'), 12, rows_reviews, _self.sort_row('__i__', '', _self.reviews_inner('__i__', {quote: '', name: '', role: ''}))) }}
 {{ _self.list_panel('faq', ui_text('admin.landing.faq'), 20, rows_faq, _self.sort_row('__i__', '', _self.faq_inner('__i__', {q: '', a: ''}))) }}
 
+{% for key, max in {gallery: 12, pricing: 6, team: 12, partners: 12} %}
+{% set group = content.extra[key] %}
+<details class="admin-panel admin-collapse"{{ group.items ? ' open' : '' }}><summary><strong>{{ ui_text('admin.landing.sec.' ~ key) }}</strong></summary>
+<div class="admin-form-grid">
+<label><span>{{ ui_text('admin.landing.f.title') }}</span><input name="extra[{{ key }}][title]" maxlength="200" value="{{ group.title }}"></label>
+<label><span>{{ ui_text('admin.landing.f.text') }}</span><input name="extra[{{ key }}][text]" maxlength="400" value="{{ group.text }}"></label>
+</div>
+{% set rows %}{% for item in group.items %}{{ _self.sort_row(loop.index0, loop.index, _self.extra_inner(key, loop.index0, item)) }}{% endfor %}{% endset %}
+{{ _self.list_panel(key, ui_text('admin.landing.sec.' ~ key), max, rows, _self.sort_row('__i__', '', _self.extra_inner(key, '__i__', {title:'',text:'',value:'',image:'',button:'',url:''}))) }}
+</details>
+{% endfor %}
 <section class="admin-panel"><div class="admin-panel__header"><div><small>{{ ui_text('admin.landing.section') }}</small><h2>{{ ui_text('admin.landing.custom') }}</h2></div></div>
 <p class="admin-hint">{{ ui_text('admin.landing.custom_hint') }}</p>
 {% for block in content.custom %}{% set ci = loop.index0 %}

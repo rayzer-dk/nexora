@@ -6835,4 +6835,10 @@ return [
     'admin.landing.sec.custom4' => 'Custom block 4',
     'admin.landing.sec.custom5' => 'Custom block 5',
     'admin.landing.sec.custom6' => 'Custom block 6',
+    'admin.landing.sec.gallery' => 'Gallery',
+    'admin.landing.sec.pricing' => 'Pricing',
+    'admin.landing.sec.team' => 'Team',
+    'admin.landing.sec.partners' => 'Partners',
+    'admin.landing.extra.price' => 'Price or plan',
+    'admin.landing.extra.role' => 'Role',
 ];

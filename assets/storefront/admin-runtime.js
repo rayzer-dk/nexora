@@ -3580,7 +3580,9 @@ function initLandingEditor() {
     });
     renumber();
   });
-  qa('[data-landing-pick-image]').forEach((button) => button.addEventListener('click', async () => {
+  document.addEventListener('click', async (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-landing-pick-image]') : null;
+    if (!button) return;
     const field = q(button.dataset.landingPickImage || '');
     if (!(field instanceof HTMLInputElement)) return;
     try {
@@ -3588,7 +3590,7 @@ function initLandingEditor() {
       const picked = await pickMedia({ multiple: false });
       if (picked[0]) { field.value = picked[0].url; field.dispatchEvent(new Event('input', { bubbles: true })); }
     } catch (error) { console.error('Media picker failed', error); }
-  }));
+  });
 }
 
 // Quick cache menu in the header: the list (with sizes) is fetched when the menu opens.

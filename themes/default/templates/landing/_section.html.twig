@@ -68,6 +68,25 @@
     </div>
 </section>
 
+{% elseif s.key in ['gallery', 'pricing', 'team', 'partners'] %}
+{% set group = landing.extra[s.key] %}
+<section class="lp-section{{ s.tint ? ' lp-section--tint' : '' }}" id="{{ s.key }}">
+    <div class="lp-wrap">
+        {% if group.title or group.text %}<header class="lp-section__head">{% if group.title %}<h2>{{ group.title }}</h2>{% endif %}{% if group.text %}<p>{{ group.text }}</p>{% endif %}</header>{% endif %}
+        <div class="lp-reviews">
+        {% for item in group.items %}
+            <article class="lp-review">
+                {% if item.image %}<div class="lp-custom__media"><img src="{{ item.image }}" alt="{{ item.title }}" width="720" height="520" loading="lazy" decoding="async"></div>{% endif %}
+                {% if item.title %}<h3>{{ item.title }}</h3>{% endif %}
+                {% if item.value %}<strong class="lp-pill">{{ item.value }}</strong>{% endif %}
+                {% if item.text %}<p>{{ item.text|nl2br }}</p>{% endif %}
+                {% if item.button and item.url %}<a class="lp-btn lp-btn--ghost" href="{{ item.url }}">{{ item.button }}{{ ui_icon('arrow-right', 18) }}</a>{% endif %}
+            </article>
+        {% endfor %}
+        </div>
+    </div>
+</section>
+
 {% elseif s.key == 'cta' %}
 <section class="lp-section lp-contact" id="contact">
     <div class="lp-wrap">

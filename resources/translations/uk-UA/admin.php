@@ -6830,4 +6830,10 @@ return [
     'admin.landing.sec.custom4' => 'Власний блок 4',
     'admin.landing.sec.custom5' => 'Власний блок 5',
     'admin.landing.sec.custom6' => 'Власний блок 6',
+    'admin.landing.sec.gallery' => 'Галерея',
+    'admin.landing.sec.pricing' => 'Тарифи',
+    'admin.landing.sec.team' => 'Команда',
+    'admin.landing.sec.partners' => 'Партнери',
+    'admin.landing.extra.price' => 'Ціна або тариф',
+    'admin.landing.extra.role' => 'Посада',
 ];

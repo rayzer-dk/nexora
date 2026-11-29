@@ -18,11 +18,12 @@ final class LandingContent
     private const KEY = 'landing.content';
     /** Lists the owner can grow and shrink: the most items each may hold. */
     private const LISTS = ['features' => 12, 'stats' => 8, 'steps' => 8, 'reviews' => 12, 'faq' => 20];
+    private const EXTRA_SECTIONS = ['gallery' => 12, 'pricing' => 6, 'team' => 12, 'partners' => 12];
     /** Sections of the page in their default order; the owner reorders and hides them. */
-    public const SECTION_KEYS = ['hero', 'stats', 'features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'cta', 'form_callback', 'form_quote', 'form_consult'];
-    private const HIDDEN_BY_DEFAULT = ['custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'form_callback', 'form_quote', 'form_consult'];
+    public const SECTION_KEYS = ['hero', 'stats', 'features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'gallery', 'pricing', 'team', 'partners', 'cta', 'form_callback', 'form_quote', 'form_consult'];
+    private const HIDDEN_BY_DEFAULT = ['custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'gallery', 'pricing', 'team', 'partners', 'form_callback', 'form_quote', 'form_consult'];
     /** Sections that take the alternating tinted background. */
-    private const TINTABLE = ['features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'form_callback', 'form_quote', 'form_consult'];
+    private const TINTABLE = ['features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'gallery', 'pricing', 'team', 'partners', 'form_callback', 'form_quote', 'form_consult'];
     public const DESIGN_OPTIONS = [
         'preset' => ['studio', 'editorial', 'business', 'classic'],
         'hero_layout' => ['auto', 'split', 'center', 'image'],
@@ -49,6 +50,8 @@ final class LandingContent
             return $this->finish($defaults);
         }
         $savedForms = is_array($saved['forms'] ?? null) ? $saved['forms'] : [];
+        $savedExtra = is_array($saved['extra'] ?? null) ? $saved['extra'] : [];
+        unset($saved['extra']);
         unset($saved['forms']);
         // Lists, sections, own blocks and colours are taken as saved (a list may be shorter or longer than the default one).
         $lists = [];
@@ -79,6 +82,7 @@ final class LandingContent
             $content['style'][$key] = is_string($savedStyle[$key] ?? null) && preg_match('/^#[0-9A-Fa-f]{6}$/D', $savedStyle[$key]) === 1 ? $savedStyle[$key] : '';
         }
         $content['design'] = $this->design($savedDesign);
+        $content['extra'] = $this->extraSections($savedExtra);
         if ($savedSections !== null) {
             $content['sections'] = $this->orderSections($savedSections);
         }
@@ -144,6 +148,7 @@ final class LandingContent
                 'steps' => $content['steps'] === [],
                 'reviews' => $content['reviews'] === [],
                 'faq' => $content['faq'] === [],
+                'gallery', 'pricing', 'team', 'partners' => $content['extra'][$key]['items'] === [],
                 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6' => $this->customIsEmpty($content['custom'][(int) substr($key, 6) - 1]),
                 'form_callback' => !$content['forms'][1]['enabled'],
                 'form_quote' => !$content['forms'][2]['enabled'],
@@ -178,6 +183,7 @@ final class LandingContent
             $clean['hero'][$field] = $this->safeUrl($input['hero'][$field] ?? '', $field !== 'image');
         }
         $clean['design'] = $this->design(is_array($input['design'] ?? null) ? $input['design'] : []);
+        $clean['extra'] = $this->extraSections(is_array($input['extra'] ?? null) ? $input['extra'] : []);
         foreach (self::LISTS as $group => $max) {
             $rows = [];
             foreach (array_values(is_array($input[$group] ?? null) ? $input[$group] : []) as $row) {
@@ -282,6 +288,7 @@ final class LandingContent
             'sections' => array_map(static fn (string $key): array => ['key' => $key, 'visible' => !in_array($key, self::HIDDEN_BY_DEFAULT, true)], self::SECTION_KEYS),
             'style' => array_fill_keys(self::STYLE_KEYS, ''),
             'design' => $this->design([]),
+            'extra' => $this->extraSections([]),
             'cta' => ['title' => $line('cta.title'), 'text' => $line('cta.text'), 'button' => $line('cta.button')],
             'form' => ['title' => $line('form.title'), 'text' => $line('form.text'), 'button' => $line('form.button'), 'enabled' => true],
             'forms' => $this->defaultForms($line),
@@ -359,6 +366,48 @@ final class LandingContent
         }
         $out['mobile_cta'] = !empty($input['mobile_cta']);
         $out['mock'] = (bool) ($input['mock'] ?? true);
+
+        return $out;
+    }
+
+    /** @param array<string,mixed> $input
+     * @return array<string,array{title:string,text:string,items:list<array<string,string>>}>
+     */
+    private function extraSections(array $input): array
+    {
+        $out = [];
+        foreach (self::EXTRA_SECTIONS as $key => $limit) {
+            $section = is_array($input[$key] ?? null) ? $input[$key] : [];
+            $items = [];
+            foreach ((array) ($section['items'] ?? []) as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $item = [
+                    'title' => $this->text($row['title'] ?? '', 200),
+                    'text' => $this->text($row['text'] ?? '', 500),
+                    'value' => $this->text($row['value'] ?? '', 80),
+                    'image' => $key === 'pricing' ? '' : $this->safeUrl($row['image'] ?? '', false),
+                    'button' => $this->text($row['button'] ?? '', 120),
+                    'url' => $this->safeUrl($row['url'] ?? '', true),
+                ];
+                if ($item['title'] === '' && $item['image'] === '' && $item['text'] === '') {
+                    continue;
+                }
+                if ($key === 'gallery' && $item['image'] === '') {
+                    continue;
+                }
+                $items[] = $item;
+                if (count($items) >= $limit) {
+                    break;
+                }
+            }
+            $out[$key] = [
+                'title' => $this->text($section['title'] ?? '', 200),
+                'text' => $this->text($section['text'] ?? '', 400),
+                'items' => $items,
+            ];
+        }
 
         return $out;
     }

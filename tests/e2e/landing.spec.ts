@@ -33,12 +33,21 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
     await page.locator('input[name="hero[title]"]').fill(marker);
     await page.locator('select[name="design[preset]"]').selectOption('editorial');
     await page.locator('select[name="design[features_layout]"]').selectOption('list');
+    await page.locator('input[name="section_visible[pricing]"]').check();
+    const pricing = page.locator('details').filter({ has: page.locator('[data-landing-list="pricing"]') });
+    await pricing.locator('summary').click();
+    await pricing.locator('input[name="extra[pricing][title]"]').fill('Plans');
+    await pricing.locator('[data-landing-add]').click();
+    await pricing.locator('input[name$="[title]"]').last().fill('Professional');
+    await pricing.locator('input[name$="[value]"]').fill('99 EUR');
     await Promise.all([page.waitForLoadState('domcontentloaded'), page.locator('form[action$="/landing/save"] button[type="submit"]:not([name])').click()]);
     await expectNoServerError(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.lp-hero h1')).toHaveText(marker);
     await expect(page.locator('.lp-page')).toHaveAttribute('data-lp-preset', 'editorial');
     await expect(page.locator('.lp-page')).toHaveAttribute('data-lp-features', 'list');
+    await expect(page.locator('#pricing')).toContainText('Professional');
+    await expect(page.locator('#pricing')).toContainText('99 EUR');
 
     // Reset restores the translated default.
     await page.goto('/admin/appearance/landing?locale=uk-UA', { waitUntil: 'domcontentloaded' });
