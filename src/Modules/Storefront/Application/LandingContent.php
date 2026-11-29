@@ -23,6 +23,12 @@ final class LandingContent
     private const HIDDEN_BY_DEFAULT = ['custom1', 'custom2', 'custom3', 'form_callback', 'form_quote', 'form_consult'];
     /** Sections that take the alternating tinted background. */
     private const TINTABLE = ['features', 'steps', 'reviews', 'faq', 'custom1', 'custom2', 'custom3', 'form_callback', 'form_quote', 'form_consult'];
+    public const DESIGN_OPTIONS = [
+        'preset' => ['studio', 'editorial', 'business', 'classic'],
+        'hero_layout' => ['auto', 'split', 'center', 'image'],
+        'features_layout' => ['auto', 'grid', 'bento', 'list'],
+        'spacing' => ['normal', 'compact', 'airy'],
+    ];
     public const STYLE_KEYS = ['accent', 'bg', 'text', 'tint', 'hero_bg'];
     /** The request forms of the page: "main" sits in the contact section, the others open as a window from any link to #form-callback, #form-quote or #form-consult. */
     public const FORM_KEYS = ['main', 'callback', 'quote', 'consult'];
@@ -55,7 +61,8 @@ final class LandingContent
         $savedSections = is_array($saved['sections'] ?? null) ? $saved['sections'] : null;
         $savedCustom = is_array($saved['custom'] ?? null) ? array_values($saved['custom']) : null;
         $savedStyle = is_array($saved['style'] ?? null) ? $saved['style'] : [];
-        unset($saved['sections'], $saved['custom'], $saved['style']);
+        $savedDesign = is_array($saved['design'] ?? null) ? $saved['design'] : [];
+        unset($saved['sections'], $saved['custom'], $saved['style'], $saved['design']);
         $content = $this->merge($defaults, $saved);
         foreach ($lists as $group => $rows) {
             $shape = array_fill_keys(array_keys((array) $defaults[$group][0]), '');
@@ -71,6 +78,7 @@ final class LandingContent
         foreach (self::STYLE_KEYS as $key) {
             $content['style'][$key] = is_string($savedStyle[$key] ?? null) && preg_match('/^#[0-9A-Fa-f]{6}$/D', $savedStyle[$key]) === 1 ? $savedStyle[$key] : '';
         }
+        $content['design'] = $this->design($savedDesign);
         if ($savedSections !== null) {
             $content['sections'] = $this->orderSections($savedSections);
         }
@@ -168,6 +176,10 @@ final class LandingContent
             }
         }
         $clean['form']['enabled'] = !empty($input['form']['enabled']);
+        foreach (['primary_url', 'secondary_url', 'image'] as $field) {
+            $clean['hero'][$field] = $this->safeUrl($input['hero'][$field] ?? '', $field !== 'image');
+        }
+        $clean['design'] = $this->design(is_array($input['design'] ?? null) ? $input['design'] : []);
         foreach (self::LISTS as $group => $max) {
             $rows = [];
             foreach (array_values(is_array($input[$group] ?? null) ? $input[$group] : []) as $row) {
@@ -271,6 +283,7 @@ final class LandingContent
             'custom' => array_fill(0, 3, ['title' => '', 'text' => '', 'image' => '', 'button' => '', 'url' => '', 'side' => 'right']),
             'sections' => array_map(static fn (string $key): array => ['key' => $key, 'visible' => !in_array($key, self::HIDDEN_BY_DEFAULT, true)], self::SECTION_KEYS),
             'style' => array_fill_keys(self::STYLE_KEYS, ''),
+            'design' => $this->design([]),
             'cta' => ['title' => $line('cta.title'), 'text' => $line('cta.text'), 'button' => $line('cta.button')],
             'form' => ['title' => $line('form.title'), 'text' => $line('form.text'), 'button' => $line('form.button'), 'enabled' => true],
             'forms' => $this->defaultForms($line),
@@ -334,6 +347,22 @@ final class LandingContent
         }
 
         return $ok ? $url : '';
+    }
+
+    /** @param array<string,mixed> $input
+     * @return array<string,string|bool>
+     */
+    private function design(array $input): array
+    {
+        $out = [];
+        foreach (self::DESIGN_OPTIONS as $key => $options) {
+            $value = $input[$key] ?? null;
+            $out[$key] = is_string($value) && in_array($value, $options, true) ? $value : $options[0];
+        }
+        $out['mobile_cta'] = !empty($input['mobile_cta']);
+        $out['mock'] = (bool) ($input['mock'] ?? true);
+
+        return $out;
     }
 
     private function text(mixed $value, int $max): string

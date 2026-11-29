@@ -3,7 +3,7 @@
 {% set presentation = storefront_presentation() %}
 {% import '@storefront/landing/_macros.html.twig' as lp %}
 {% block site_header %}
-<header class="lp-header" data-lp-header>
+<header class="lp-header" data-lp-header data-lp-preset="{{ landing.design.preset }}">
     <div class="lp-wrap lp-header__inner">
         <a class="lp-brand" href="#top" aria-label="{{ storefront_brand_name }}">{% if presentation.brand.logo %}<img src="{{ presentation.brand.logo }}" alt="{{ storefront_brand_name }}" height="{{ presentation.brand.logo_height|default(48) }}">{% elseif storefront_brand_default %}<img src="/assets/branding/nexora-logo.png" alt="{{ storefront_brand_name }}" width="640" height="164" style="height:40px;width:auto">{% else %}{% if presentation.brand.icon %}<img class="lp-brand__icon" src="{{ presentation.brand.icon }}" alt="" width="32" height="32">{% endif %}{% if storefront_brand_visible_name %}<strong>{{ storefront_brand_visible_name }}</strong>{% endif %}{% endif %}</a>
         <nav class="lp-nav" aria-label="{{ ui_text('navigation') }}">
@@ -13,6 +13,10 @@
         <div class="lp-header__tools">
             {% include '@storefront/components/header_switchers.html.twig' %}
             {% if presentation.theme.toggle|default('1') == '1' %}<button class="reference-theme-toggle" type="button" data-theme-toggle aria-label="{{ ui_text('theme_toggle') }}" title="{{ ui_text('theme_toggle') }}"><span class="reference-theme-toggle__moon" aria-hidden="true">{{ ui_icon('sun-moon', 22) }}</span></button>{% endif %}
+            <details class="lp-mobile-menu"><summary aria-label="{{ ui_text('navigation') }}">{{ ui_icon('menu', 22) }}</summary><nav aria-label="{{ ui_text('navigation') }}">
+            {% set shown = landing.sections|filter(x => x.show)|map(x => x.key) %}
+            {% if 'features' in shown %}<a href="#features">{{ ui_text('landing.nav.features') }}</a>{% endif %}{% if 'steps' in shown %}<a href="#how">{{ ui_text('landing.nav.how') }}</a>{% endif %}{% if 'reviews' in shown %}<a href="#reviews">{{ ui_text('landing.nav.reviews') }}</a>{% endif %}{% if 'faq' in shown %}<a href="#faq">{{ ui_text('landing.nav.faq') }}</a>{% endif %}{% if 'cta' in shown %}<a href="#contact">{{ ui_text('landing.nav.contact') }}</a>{% endif %}
+            </nav></details>
             <a class="lp-btn lp-btn--primary lp-btn--sm" href="{{ landing.hero.primary_url }}">{{ landing.hero.primary_label }}</a>
         </div>
     </div>
@@ -23,8 +27,10 @@
 {% if st.accent or st.bg or st.text or st.tint or st.hero_bg %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">:root{ {%- if st.accent %}--mc-color-primary-base:{{ st.accent }};--mc-color-primary:{{ st.accent }};--mc-color-primary-fill:{{ st.accent }};--mc-color-primary-fill-hover:color-mix(in srgb,{{ st.accent }} 82%,#000);--mc-color-primary-contrast:{{ contrast_color(st.accent) }};{% endif %}{% if st.bg %}--mc-color-background:{{ st.bg }};{% endif %}{% if st.text %}--mc-color-text:{{ st.text }};{% endif %}{% if st.tint %}--mc-color-surface-subtle:{{ st.tint }};{% endif %}{% if st.hero_bg %}--lp-hero-bg:{{ st.hero_bg }};{% endif %}{{ ' }' }}</style>{% endif %}
 {% endblock %}
 {% block body %}
-<div id="top"></div>
+<div id="top" class="lp-page" data-lp-preset="{{ landing.design.preset }}" data-lp-hero="{{ landing.design.hero_layout }}" data-lp-features="{{ landing.design.features_layout }}" data-lp-spacing="{{ landing.design.spacing }}">
 {% for s in landing.sections %}{% if s.show %}{% include '@storefront/landing/_section.html.twig' %}{% endif %}{% endfor %}
+{% if landing.design.mobile_cta and landing.hero.primary_label and landing.hero.primary_url %}<div class="lp-mobile-cta"><a class="lp-btn lp-btn--primary" href="{{ landing.hero.primary_url }}">{{ landing.hero.primary_label }}{{ ui_icon('arrow-right', 18) }}</a></div>{% endif %}
+</div>
 {% for form in landing.forms|slice(1) %}{% if form.enabled %}
 <dialog class="lp-dialog" id="form-{{ form.key }}" aria-labelledby="form-{{ form.key }}-title" data-lp-dialog>
     <form class="lp-form" method="post" action="/contact/send" data-cw-form><input type="hidden" name="_token" value="{{ csrf_token('contact_form') }}">
@@ -37,7 +43,7 @@
 {% endif %}{% endfor %}
 <script nonce="{{ app.request.attributes.get('_csp_nonce') }}">
 (function(){var d=document;function open(id){var el=d.getElementById(id);if(el&&el.tagName==='DIALOG'&&el.showModal){el.showModal();return true;}return false;}
-d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#form-"]');if(a&&open(a.getAttribute('href').slice(1))){e.preventDefault();return;}
+d.addEventListener('click',function(e){var nav=e.target.closest&&e.target.closest('.lp-mobile-menu a');if(nav)nav.closest('details').open=false;var a=e.target.closest&&e.target.closest('a[href^="#form-"]');if(a&&open(a.getAttribute('href').slice(1))){e.preventDefault();return;}
 var c=e.target.closest&&e.target.closest('[data-lp-dialog-close]');if(c){c.closest('dialog').close();return;}
 if(e.target.matches&&e.target.matches('dialog[data-lp-dialog]'))e.target.close();});
 if(location.hash.indexOf('#form-')===0)open(location.hash.slice(1));})();

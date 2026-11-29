@@ -31,10 +31,14 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
 
     await page.goto('/admin/appearance/landing?locale=uk-UA', { waitUntil: 'domcontentloaded' });
     await page.locator('input[name="hero[title]"]').fill(marker);
+    await page.locator('select[name="design[preset]"]').selectOption('editorial');
+    await page.locator('select[name="design[features_layout]"]').selectOption('list');
     await Promise.all([page.waitForLoadState('domcontentloaded'), page.locator('form[action$="/landing/save"] button[type="submit"]:not([name])').click()]);
     await expectNoServerError(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.lp-hero h1')).toHaveText(marker);
+    await expect(page.locator('.lp-page')).toHaveAttribute('data-lp-preset', 'editorial');
+    await expect(page.locator('.lp-page')).toHaveAttribute('data-lp-features', 'list');
 
     // Reset restores the translated default.
     await page.goto('/admin/appearance/landing?locale=uk-UA', { waitUntil: 'domcontentloaded' });

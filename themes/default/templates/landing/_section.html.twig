@@ -1,7 +1,7 @@
 {#- One section of the landing page, chosen by its key (s.key); the owner sets the order and visibility in Appearance -> Landing. Needs: s, landing. -#}
 {% import '@storefront/landing/_macros.html.twig' as lp %}
 {% if s.key == 'hero' %}
-<section class="lp-hero">
+<section class="lp-hero{{ not landing.hero.image and not landing.design.mock ? ' lp-hero--text-only' : '' }}{{ landing.hero.image ? ' lp-hero--has-image' : '' }}">
     <div class="lp-wrap lp-hero__grid">
         <div class="lp-hero__copy">
             {% if landing.hero.eyebrow %}<span class="lp-pill">{{ ui_icon('sparkles', 14) }}{{ landing.hero.eyebrow }}</span>{% endif %}
@@ -13,9 +13,9 @@
             </div>
             {% if landing.hero.note %}<p class="lp-note">{{ ui_icon('check', 16) }}{{ landing.hero.note }}</p>{% endif %}
         </div>
-        <div class="lp-hero__visual" aria-hidden="true">
+        {% if landing.hero.image or landing.design.mock %}<div class="lp-hero__visual" aria-hidden="true">
             {% if landing.hero.image %}
-                <img class="lp-hero__image" src="{{ landing.hero.image }}" alt="" width="640" height="520" loading="eager" decoding="async">
+                <img class="lp-hero__image" src="{{ landing.hero.image }}" alt="" width="640" height="520" loading="eager" fetchpriority="high" decoding="async">
             {% else %}
                 <div class="lp-mock">
                     <div class="lp-mock__bar"><i></i><i></i><i></i><span></span></div>
@@ -27,7 +27,7 @@
                 <div class="lp-float lp-float--a">{{ ui_icon('trending-up', 18) }}<div><strong>{{ landing.stats[0].value|default('') }}</strong><small>{{ landing.stats[0].label|default('') }}</small></div></div>
                 <div class="lp-float lp-float--b">{{ ui_icon('shield-check', 18) }}<div><strong>{{ landing.stats[1].value|default('') }}</strong><small>{{ landing.stats[1].label|default('') }}</small></div></div>
             {% endif %}
-        </div>
+        </div>{% endif %}
     </div>
 </section>
 
