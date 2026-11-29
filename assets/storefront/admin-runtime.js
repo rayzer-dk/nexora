@@ -3555,6 +3555,52 @@ function initProductPickers() {
 
 // Landing page editor: add and remove list items, pick a picture from the library into a field.
 function initLandingEditor() {
+  const library = q('[data-landing-library]');
+  const editor = library?.closest('form');
+  if (library && editor) {
+    const field = (name) => q('select[name="design[' + name + ']"]', editor);
+    const set = (select, value) => {
+      if (!select || !Array.from(select.options).some(option => option.value === value)) return;
+      if (select.value !== value) {
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    };
+    const cards = qa('[data-landing-template-preset]', library);
+    const sync = () => cards.forEach(card => {
+      const active = field('preset')?.value === card.dataset.landingTemplatePreset
+        && field('hero_layout')?.value === card.dataset.landingHero
+        && field('features_layout')?.value === card.dataset.landingFeatures
+        && field('spacing')?.value === card.dataset.landingSpacing;
+      card.setAttribute('aria-pressed', String(active));
+    });
+    cards.forEach(card => card.addEventListener('click', () => {
+      set(field('preset'), card.dataset.landingTemplatePreset);
+      set(field('hero_layout'), card.dataset.landingHero);
+      set(field('features_layout'), card.dataset.landingFeatures);
+      set(field('spacing'), card.dataset.landingSpacing);
+      sync();
+    }));
+    editor.addEventListener('change', sync);
+    sync();
+    qa('[data-landing-section-library]', editor).forEach(sectionLibrary => {
+      const section = sectionLibrary.closest('[data-landing-section-options]');
+      if (!section) return;
+      const key = section.dataset.landingSectionOptions;
+      const properties = ['background', 'width', 'align', 'spacing'];
+      const control = property => q('select[name="section_style[' + key + '][' + property + ']"]', section);
+      const options = qa('[data-landing-section-template]', sectionLibrary);
+      const syncSection = () => options.forEach(card => {
+        card.setAttribute('aria-pressed', String(properties.every(property => control(property)?.value === card.dataset[property])));
+      });
+      options.forEach(card => card.addEventListener('click', () => {
+        properties.forEach(property => set(control(property), card.dataset[property]));
+        syncSection();
+      }));
+      section.addEventListener('change', syncSection);
+      syncSection();
+    });
+  }
   const preview = q('[data-landing-preview]');
   if (preview) {
     const form = preview.closest('form');

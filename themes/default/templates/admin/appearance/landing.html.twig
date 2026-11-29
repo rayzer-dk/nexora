@@ -44,6 +44,13 @@
 <section class="admin-panel" data-landing-section-settings><div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.section_style.title') }}</h2><p>{{ ui_text('admin.landing.section_style.hint') }}</p></div></div>
 {% for sec in content.sections %}
 <details class="admin-collapse" data-landing-section-options="{{ sec.key }}"><summary><strong>{{ ui_text('admin.landing.sec.' ~ sec.key) }}</strong></summary>
+<div class="admin-landing-library admin-landing-library--section" data-landing-section-library>
+{% for variant, config in {compact:{background:'surface',width:'wide',align:'start',spacing:'compact'},normal:{background:'plain',width:'auto',align:'start',spacing:'normal'},airy:{background:'tint',width:'narrow',align:'center',spacing:'airy'}} %}
+<button type="button" class="admin-landing-template" data-landing-section-template="{{ variant }}" data-background="{{ config.background }}" data-width="{{ config.width }}" data-align="{{ config.align }}" data-spacing="{{ config.spacing }}" aria-pressed="false">
+<span class="admin-landing-thumb admin-landing-thumb--section" data-layout="{{ variant }}" aria-hidden="true"><i></i><i></i><i></i></span>
+<strong>{{ ui_text('admin.landing.section_style.' ~ variant) }}</strong></button>
+{% endfor %}
+</div>
 <div class="admin-form-grid">
 {% for key, options in {background:['auto','surface','tint','plain'],spacing:['auto','compact','normal','airy'],width:['auto','narrow','wide'],align:['auto','start','center'],devices:['all','desktop','tablet','mobile','desktop_tablet','tablet_mobile','desktop_mobile'],animation:['none','fade','rise','scale','stagger'],speed:['normal','fast','slow']} %}
 <label><span>{{ ui_text('admin.landing.section_style.' ~ key) }}</span><select name="section_style[{{ sec.key }}][{{ key }}]">{% for option in options %}<option value="{{ option }}"{{ content.section_style[sec.key][key] == option ? ' selected' : '' }}>{{ ui_text('admin.landing.section_style.' ~ option) }}</option>{% endfor %}</select></label>
@@ -51,6 +58,14 @@
 </div></details>
 {% endfor %}</section>
 <section class="admin-panel" data-landing-design><div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.design.title') }}</h2><p>{{ ui_text('admin.landing.design.hint') }}</p></div></div>
+<div class="admin-landing-library" data-landing-library>
+{% for preset, settings in {studio:{hero_layout:'split',features_layout:'bento',spacing:'normal'},editorial:{hero_layout:'image',features_layout:'list',spacing:'airy'},business:{hero_layout:'center',features_layout:'grid',spacing:'normal'},classic:{hero_layout:'split',features_layout:'grid',spacing:'compact'}} %}
+<button type="button" class="admin-landing-template" data-landing-template-preset="{{ preset }}" data-landing-hero="{{ settings.hero_layout }}" data-landing-features="{{ settings.features_layout }}" data-landing-spacing="{{ settings.spacing }}" aria-pressed="{{ content.design.preset == preset ? 'true' : 'false' }}">
+<span class="admin-landing-thumb" data-layout="{{ preset }}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+<strong>{{ ui_text('admin.landing.design.' ~ preset) }}</strong>
+</button>
+{% endfor %}
+</div>
 <div class="admin-form-grid">
 {% for key, options in {preset: ['studio','editorial','business','classic'], hero_layout: ['auto','split','center','image','cover'], hero_height: ['normal','full'], hero_effect: ['none','parallax'], button_effect: ['none','lift','press'], features_layout: ['auto','grid','bento','list'], spacing: ['normal','compact','airy']} %}
 <label><span>{{ ui_text('admin.landing.design.' ~ key) }}</span><select name="design[{{ key }}]">{% for option in options %}<option value="{{ option }}"{{ content.design[key] == option ? ' selected' : '' }}>{{ ui_text('admin.landing.design.' ~ option) }}</option>{% endfor %}</select></label>

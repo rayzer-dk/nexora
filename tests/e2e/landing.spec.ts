@@ -32,7 +32,10 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
 
     await page.goto('/admin/appearance/landing?locale=uk-UA', { waitUntil: 'domcontentloaded' });
     await page.locator('input[name="hero[title]"]').fill(marker);
-    await page.locator('select[name="design[preset]"]').selectOption('editorial');
+    await page.locator('[data-landing-template-preset="editorial"]').click();
+    await expect(page.locator('select[name="design[preset]"]')).toHaveValue('editorial');
+    await expect(page.locator('select[name="design[hero_layout]"]')).toHaveValue('image');
+    await expect(page.locator('[data-landing-template-preset="editorial"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('select[name="design[features_layout]"]').selectOption('list');
     await page.locator('input[name="section_visible[pricing]"]').check();
     const pricing = page.locator('details').filter({ has: page.locator('[data-landing-list="pricing"]') });
@@ -43,6 +46,9 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
     await pricing.locator('input[name$="[value]"]').fill('99 EUR');
     const section = page.locator('[data-landing-section-options="pricing"]');
     await section.locator('summary').click();
+    await section.locator('[data-landing-section-template="airy"]').click();
+    await expect(section.locator('select[name="section_style[pricing][width]"]')).toHaveValue('narrow');
+    await expect(section.locator('[data-landing-section-template="airy"]')).toHaveAttribute('aria-pressed', 'true');
     await section.locator('select[name="section_style[pricing][spacing]"]').selectOption('compact');
     await section.locator('select[name="section_style[pricing][width]"]').selectOption('narrow');
     await section.locator('select[name="section_style[pricing][devices]"]').selectOption('desktop');
