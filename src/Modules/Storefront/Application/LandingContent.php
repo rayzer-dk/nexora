@@ -43,12 +43,26 @@ final class LandingContent
     /** @return array<string,mixed> */
     public function forLocale(string $locale): array
     {
-        $defaults = $this->defaults($locale);
         $saved = ($this->store->getArray(self::KEY) ?? [])[$locale] ?? [];
 
-        if (!is_array($saved)) {
-            return $this->finish($defaults);
-        }
+        return $this->fromSaved($locale, is_array($saved) ? $saved : []);
+    }
+
+    /** Render submitted fields through exactly the same validation as save, without writing settings.
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function preview(string $locale, array $input): array
+    {
+        return $this->fromSaved($locale, $this->clean($locale, $input));
+    }
+
+    /** @param array<string,mixed> $saved
+     * @return array<string,mixed>
+     */
+    private function fromSaved(string $locale, array $saved): array
+    {
+        $defaults = $this->defaults($locale);
         $savedForms = is_array($saved['forms'] ?? null) ? $saved['forms'] : [];
         $savedExtra = is_array($saved['extra'] ?? null) ? $saved['extra'] : [];
         unset($saved['extra']);
@@ -171,6 +185,15 @@ final class LandingContent
     public function save(string $locale, array $input): void
     {
         $all = $this->store->getArray(self::KEY) ?? [];
+        $all[$locale] = $this->clean($locale, $input);
+        $this->store->setArray(self::KEY, $all);
+    }
+
+    /** @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function clean(string $locale, array $input): array
+    {
         $defaults = $this->defaults($locale);
         $clean = [];
         foreach (['hero', 'headings', 'cta', 'form'] as $group) {
@@ -251,8 +274,7 @@ final class LandingContent
             }
             $clean['forms'][$i] = $entry;
         }
-        $all[$locale] = $clean;
-        $this->store->setArray(self::KEY, $all);
+        return $clean;
     }
 
     public function reset(string $locale): void

@@ -27,6 +27,7 @@
 {% if st.accent or st.bg or st.text or st.tint or st.hero_bg %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">:root{ {%- if st.accent %}--mc-color-primary-base:{{ st.accent }};--mc-color-primary:{{ st.accent }};--mc-color-primary-fill:{{ st.accent }};--mc-color-primary-fill-hover:color-mix(in srgb,{{ st.accent }} 82%,#000);--mc-color-primary-contrast:{{ contrast_color(st.accent) }};{% endif %}{% if st.bg %}--mc-color-background:{{ st.bg }};{% endif %}{% if st.text %}--mc-color-text:{{ st.text }};{% endif %}{% if st.tint %}--mc-color-surface-subtle:{{ st.tint }};{% endif %}{% if st.hero_bg %}--lp-hero-bg:{{ st.hero_bg }};{% endif %}{{ ' }' }}</style>{% endif %}
 {% endblock %}
 {% block body %}
+{% if landing_preview|default(false) %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">.lp-page form button,.lp-dialog form button{pointer-events:none} .lp-page a:not([href^="#"]),.lp-header a:not([href^="#"]),.lp-footer a{pointer-events:none}</style>{% endif %}
 {% set hero_layout = landing.design.hero_layout == 'auto' ? (landing.design.preset == 'business' ? 'center' : (landing.design.preset == 'editorial' ? 'image' : 'split')) : landing.design.hero_layout %}
 {% set features_layout = landing.design.features_layout == 'auto' ? (landing.design.preset == 'studio' ? 'bento' : 'grid') : landing.design.features_layout %}
 <div id="top" class="lp-page" data-lp-preset="{{ landing.design.preset }}" data-lp-hero="{{ hero_layout }}" data-lp-features="{{ features_layout }}" data-lp-spacing="{{ landing.design.spacing }}">

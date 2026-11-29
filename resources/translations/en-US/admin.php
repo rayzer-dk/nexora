@@ -6841,4 +6841,10 @@ return [
     'admin.landing.sec.partners' => 'Partners',
     'admin.landing.extra.price' => 'Price or plan',
     'admin.landing.extra.role' => 'Role',
+    'admin.landing.preview.title' => 'Preview',
+    'admin.landing.preview.hint' => 'Preview unsaved changes. Form submission and external navigation are disabled.',
+    'admin.landing.preview.desktop' => 'Desktop',
+    'admin.landing.preview.tablet' => 'Tablet',
+    'admin.landing.preview.mobile' => 'Phone',
+    'admin.landing.preview.refresh' => 'Refresh',
 ];

@@ -50,6 +50,29 @@ final class LandingAdminController extends AbstractController
         return $this->redirectToRoute('admin_appearance_landing', ['locale' => $locale]);
     }
 
+    #[Route('/admin/appearance/landing/preview', name: 'admin_appearance_landing_preview', methods: ['POST'])]
+    public function preview(Request $request): Response
+    {
+        $this->contexts->resolve($request);
+        if (!$this->isCsrfTokenValid('admin_landing', (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException(CanonicalUiText::get('common.security.invalid_csrf'));
+        }
+        $locale = $this->locale((string) $request->request->get('locale', ''));
+        $request->setLocale($locale);
+        $response = $this->render('@storefront/landing.html.twig', [
+            'page_title' => CanonicalUiText::get('admin.landing.preview.title'),
+            'site_mode' => 'landing',
+            'site_features' => [],
+            'landing_preview' => true,
+            'landing' => $this->landing->preview($locale, $request->request->all()),
+            'seo_head' => ['robots' => 'noindex,nofollow'],
+        ]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
+    }
+
     private function locale(string $value): string
     {
         return in_array($value, LandingContent::LOCALES, true) ? $value : 'uk-UA';

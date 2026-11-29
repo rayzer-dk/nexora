@@ -6835,4 +6835,10 @@ return [
     'admin.landing.sec.partners' => 'Партнёры',
     'admin.landing.extra.price' => 'Цена или тариф',
     'admin.landing.extra.role' => 'Должность',
+    'admin.landing.preview.title' => 'Предпросмотр',
+    'admin.landing.preview.hint' => 'Просмотр несохранённых изменений. Формы и внешние переходы отключены.',
+    'admin.landing.preview.desktop' => 'Компьютер',
+    'admin.landing.preview.tablet' => 'Планшет',
+    'admin.landing.preview.mobile' => 'Телефон',
+    'admin.landing.preview.refresh' => 'Обновить',
 ];

@@ -3552,6 +3552,49 @@ function initProductPickers() {
 
 // Landing page editor: add and remove list items, pick a picture from the library into a field.
 function initLandingEditor() {
+  const preview = q('[data-landing-preview]');
+  if (preview) {
+    const form = preview.closest('form');
+    const panel = q('[data-landing-preview-panel]', preview);
+    const frame = q('[data-landing-preview-frame]', preview);
+    const toggle = q('[data-landing-preview-toggle]', preview);
+    const submit = q('[data-landing-preview-submit]', preview);
+    let timer;
+    const refresh = () => {
+      clearTimeout(timer);
+      if (panel && !panel.hidden && form && submit) form.requestSubmit(submit);
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      if (panel && !panel.hidden) timer = setTimeout(refresh, 600);
+    };
+    toggle?.addEventListener('click', () => {
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute('aria-expanded', String(!panel.hidden));
+      if (!panel.hidden) refresh();
+      else clearTimeout(timer);
+    });
+    q('[data-landing-preview-refresh]', preview)?.addEventListener('click', refresh);
+    qa('[data-landing-width]', preview).forEach((button) => button.addEventListener('click', () => {
+      if (frame) frame.style.width = button.dataset.landingWidth || '100%';
+      qa('[data-landing-width]', preview).forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+    }));
+    form?.addEventListener('input', schedule);
+    form?.addEventListener('change', schedule);
+    form?.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('[data-landing-add], [data-landing-remove]')) schedule();
+    });
+    form?.addEventListener('dragend', schedule);
+    frame?.addEventListener('load', () => {
+      try {
+        frame.contentDocument?.addEventListener('click', (event) => {
+          const link = event.target instanceof frame.contentWindow.Element ? event.target.closest('a[href]') : null;
+          if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault();
+        });
+      } catch (_) { /* The sandbox prevents cross-origin access. */ }
+    });
+  }
   qa('[data-landing-list]').forEach((panel) => {
     const max = Number(panel.dataset.max || 12);
     const template = q('template[data-landing-template]', panel);

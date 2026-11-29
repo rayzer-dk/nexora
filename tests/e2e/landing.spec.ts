@@ -40,6 +40,20 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
     await pricing.locator('[data-landing-add]').click();
     await pricing.locator('input[name$="[title]"]').last().fill('Professional');
     await pricing.locator('input[name$="[value]"]').fill('99 EUR');
+    await page.locator('[data-landing-preview-toggle]').click();
+    const preview = page.frameLocator('[data-landing-preview-frame]');
+    await expect(preview.locator('.lp-hero h1')).toHaveText(marker);
+    await expect(preview.locator('#pricing')).toContainText('99 EUR');
+    await page.locator('[data-landing-width="390px"]').click();
+    await expect(page.locator('[data-landing-preview-frame]')).toHaveCSS('width', '390px');
+    const publicPage = await page.context().newPage();
+    try {
+      await publicPage.goto('/');
+      await expect(publicPage.locator('.lp-hero h1')).not.toHaveText(marker);
+    } finally {
+      await publicPage.close();
+    }
+    await page.locator('[data-landing-preview-toggle]').click();
     await Promise.all([page.waitForLoadState('domcontentloaded'), page.locator('form[action$="/landing/save"] button[type="submit"]:not([name])').click()]);
     await expectNoServerError(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });

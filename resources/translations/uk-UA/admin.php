@@ -6836,4 +6836,10 @@ return [
     'admin.landing.sec.partners' => 'Партнери',
     'admin.landing.extra.price' => 'Ціна або тариф',
     'admin.landing.extra.role' => 'Посада',
+    'admin.landing.preview.title' => 'Попередній перегляд',
+    'admin.landing.preview.hint' => 'Перегляд незбережених змін. Форми та зовнішні переходи вимкнені.',
+    'admin.landing.preview.desktop' => 'Комп’ютер',
+    'admin.landing.preview.tablet' => 'Планшет',
+    'admin.landing.preview.mobile' => 'Телефон',
+    'admin.landing.preview.refresh' => 'Оновити',
 ];

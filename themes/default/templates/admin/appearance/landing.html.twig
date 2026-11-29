@@ -5,6 +5,19 @@
 {% import '@storefront/admin/_lang_tabs.html.twig' as langs %}{% set lang_tabs = [] %}{% for tab in store_lang_tabs() %}{% if tab.code in locales %}{% set lang_tabs = lang_tabs|merge([tab|merge({current: tab.code == locale, done: true, href: path('admin_appearance_landing', {locale: tab.code})})]) %}{% endif %}{% endfor %}{% if lang_tabs|length > 1 %}<div class="admin-panel admin-panel--tabs">{{ langs.bar(lang_tabs) }}</div>{% endif %}
 <form method="post" action="{{ path('admin_appearance_landing_save') }}">
 <input type="hidden" name="_token" value="{{ csrf_token('admin_landing') }}"><input type="hidden" name="locale" value="{{ locale }}">
+<section class="admin-panel" data-landing-preview>
+    <div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.preview.title') }}</h2><p>{{ ui_text('admin.landing.preview.hint') }}</p></div><button type="button" class="admin-button" data-landing-preview-toggle aria-expanded="false" aria-controls="landing-preview-panel">{{ ui_icon('eye', 16) }} {{ ui_text('admin.landing.preview.title') }}</button></div>
+    <div id="landing-preview-panel" hidden data-landing-preview-panel>
+        <div class="admin-form-actions">
+            <button type="button" class="admin-button" data-landing-width="100%" aria-pressed="true">{{ ui_icon('monitor', 16) }} {{ ui_text('admin.landing.preview.desktop') }}</button>
+            <button type="button" class="admin-button" data-landing-width="768px" aria-pressed="false">{{ ui_icon('tablet', 16) }} {{ ui_text('admin.landing.preview.tablet') }}</button>
+            <button type="button" class="admin-button" data-landing-width="390px" aria-pressed="false">{{ ui_icon('smartphone', 16) }} {{ ui_text('admin.landing.preview.mobile') }}</button>
+            <button type="button" class="admin-button" data-landing-preview-refresh>{{ ui_icon('refresh-cw', 16) }} {{ ui_text('admin.landing.preview.refresh') }}</button>
+        </div>
+        <iframe name="landing-preview-frame" data-landing-preview-frame title="{{ ui_text('admin.landing.preview.title') }}" sandbox="allow-same-origin" style="display:block;width:100%;max-width:100%;height:640px;margin-inline:auto;border:1px solid var(--mc-color-border);border-radius:8px"></iframe>
+    </div>
+    <button type="submit" name="preview" value="1" formmethod="post" formaction="{{ path('admin_appearance_landing_preview') }}" formtarget="landing-preview-frame" formnovalidate data-landing-preview-submit hidden></button>
+</section>
 
 {% macro sort_row(i, n, inner) %}<fieldset class="admin-form-grid"><legend>{% include '@storefront/admin/_sort_handle.html.twig' %}<span data-sort-number>{{ n }}</span><button type="button" class="admin-icon-button is-sm" data-landing-remove aria-label="{{ ui_text('admin.landing.remove')|e('html_attr') }}" title="{{ ui_text('admin.landing.remove')|e('html_attr') }}">{{ ui_icon('trash-2', 14) }}</button></legend>{{ inner }}</fieldset>{% endmacro %}
 {% macro features_inner(i, f, icons) %}<label><span>{{ ui_text('admin.landing.f.icon') }}</span><select name="features[{{ i }}][icon]">{% for icon in icons %}<option value="{{ icon }}"{{ f.icon == icon ? ' selected' : '' }}>{{ icon }}</option>{% endfor %}</select></label><label><span>{{ ui_text('admin.landing.f.title') }}</span><input name="features[{{ i }}][title]" maxlength="200" value="{{ f.title }}"></label><label class="is-wide"><span>{{ ui_text('admin.landing.f.text') }}</span><input name="features[{{ i }}][text]" maxlength="500" value="{{ f.text }}"></label>{% endmacro %}
