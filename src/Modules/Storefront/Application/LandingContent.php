@@ -494,7 +494,9 @@ final class LandingContent
         return $styles;
     }
 
-    /** @param array<string,mixed> $block */
+    /** @param array<array-key,mixed> $input
+     * @return array<string,array<string,mixed>>
+     */
     private function blocks(array $input): array
     {
         $out = [];
@@ -555,6 +557,7 @@ final class LandingContent
         return $block['title'] === '' && $block['text'] === '' && $block['image'] === '' && $block['items'] === [] && $block['button'] === '';
     }
 
+    /** @param array<string,mixed> $block */
     private function customIsEmpty(array $block): bool
     {
         return trim((string) $block['title'] . (string) $block['text'] . (string) $block['image']) === '';
