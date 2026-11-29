@@ -253,7 +253,7 @@ function initBlocks() {
     write(item, 'data-item-field', data);
     container.append(item);
   };
-  const newKey = () => 'block-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2,'0')).join('');
+  const newKey = () => 'block-' + Array.from(window.crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2,'0')).join('');
   const addBlock = (data, key = newKey(), after = null, opened = true) => {
     if (qa('[data-block]', list).length >= max) return;
     const node = clone('[data-block-template]');

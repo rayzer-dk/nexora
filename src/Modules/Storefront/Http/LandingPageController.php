@@ -14,7 +14,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class LandingPageController extends AbstractController
 {
-    public function __construct(private readonly StorefrontContextResolver $contexts, private readonly LandingPageStore $pages, private readonly LandingContent $landing)
+    public function __construct(private readonly StorefrontContextResolver $contexts, private readonly LandingPageStore $pages, private readonly LandingContent $landing, private readonly \Commerce\Modules\Storefront\Infrastructure\LocalePrefixes $prefixes)
     {
     }
 
@@ -30,6 +30,20 @@ final class LandingPageController extends AbstractController
         $content = $this->landing->fromSaved($context->locale, (array) ($variant['content'] ?? []));
         $seo = (array) ($variant['seo'] ?? []);
         $canonical = $this->generateUrl('storefront_landing_page', ['slug' => $slug], \Symfony\Component\Routing\Generator\UrlGeneratorInterface::ABSOLUTE_URL);
+        $map = $this->prefixes->forStore($context->storeId);
+        $alternates = [];
+        foreach ((array) ($page['locales'] ?? []) as $language => $translation) {
+            if (!is_array($translation) || empty($translation['published']) || empty($translation['seo']['index'])) {
+                continue;
+            }
+            if ($language !== $map['default'] && !isset($map['prefixes'][$language])) {
+                continue;
+            }
+            $alternates[$language] = $request->getSchemeAndHttpHost() . $this->prefixes->prefixOf($context->storeId, $language) . '/landing/' . $slug;
+        }
+        if (isset($alternates[$map['default']])) {
+            $alternates['x-default'] = $alternates[$map['default']];
+        }
         $response = $this->render('@storefront/landing.html.twig', [
             'page_title' => $content['hero']['title'],
             'store_name' => $context->storeName,
@@ -42,6 +56,7 @@ final class LandingPageController extends AbstractController
                 'canonical' => $canonical,
                 'robots' => !empty($seo['index']) ? 'index,follow,max-image-preview:large' : 'noindex,nofollow',
                 'type' => 'website',
+                'hreflang' => !empty($seo['index']) ? $alternates : [],
             ],
         ]);
         $response->headers->set('Cache-Control', 'private, no-store');

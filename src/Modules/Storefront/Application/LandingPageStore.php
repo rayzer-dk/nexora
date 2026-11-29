@@ -68,6 +68,23 @@ final readonly class LandingPageStore
         return $pages;
     }
 
+    /** @return list<array{slug:string,lastmod:string}> */
+    public function indexable(int $storeId, string $locale): array
+    {
+        $prefix = $this->prefix($storeId);
+        $rows = $this->db->fetchAllAssociative('SELECT setting_key,setting_value,updated_at FROM mc_system_setting WHERE setting_key LIKE ? ORDER BY setting_key', [$prefix . '%']);
+        $out = [];
+        foreach ($rows as $row) {
+            $data = $this->decode($row['setting_value']);
+            $variant = $data['locales'][$locale] ?? null;
+            $slug = substr((string) $row['setting_key'], strlen($prefix));
+            if (self::validSlug($slug) && is_array($variant) && !empty($variant['published']) && !empty($variant['seo']['index'])) {
+                $out[] = ['slug' => $slug, 'lastmod' => (string) $row['updated_at']];
+            }
+        }
+        return $out;
+    }
+
     public function create(int $storeId, string $slug, string $name): bool
     {
         if (!self::validSlug($slug)) {

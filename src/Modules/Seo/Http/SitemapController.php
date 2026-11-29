@@ -18,7 +18,7 @@ final class SitemapController extends AbstractController
     public const VISIBLE_ARTICLE=SitemapVisibility::VISIBLE_ARTICLE;
 
     private const PAGE_SIZE=20000;
-    public function __construct(private readonly Connection $db,private readonly string $publicBaseUrl,private readonly SystemPageRouteCatalog $systemPages,private readonly \Commerce\Modules\Security\Bots\BotProtection $bots,private readonly \Commerce\Modules\Storefront\Infrastructure\LocalePrefixes $prefixes){}
+    public function __construct(private readonly Connection $db,private readonly string $publicBaseUrl,private readonly SystemPageRouteCatalog $systemPages,private readonly \Commerce\Modules\Security\Bots\BotProtection $bots,private readonly \Commerce\Modules\Storefront\Infrastructure\LocalePrefixes $prefixes,private readonly \Commerce\Modules\Storefront\Application\LandingPageStore $landingPages){}
 
     #[Route('/robots.txt',name:'public_robots_txt',methods:['GET'])]
     public function robots(): Response
@@ -36,7 +36,17 @@ final class SitemapController extends AbstractController
     {
         $xml=new DOMDocument('1.0','UTF-8');$xml->formatOutput=true;$root=$xml->createElement('sitemapindex');$root->setAttribute('xmlns','http://www.sitemaps.org/schemas/sitemap/0.9');$xml->appendChild($root);
         $contexts=$this->db->fetchAllAssociative("SELECT s.id,s.code,sl.locale_code FROM mc_store s JOIN mc_store_locale sl ON sl.store_id=s.id AND sl.enabled=1 WHERE s.status='active' ORDER BY s.id,sl.locale_code");
-        foreach($contexts as $ctx){$count=(int)$this->db->fetchOne('SELECT COUNT(*) FROM mc_seo_route sr WHERE sr.store_id=? AND sr.locale=? AND sr.indexable=1 AND '.self::VISIBLE_ARTICLE,[(int)$ctx['id'],(string)$ctx['locale_code']]);if($count<1)continue;$pages=(int)ceil($count/self::PAGE_SIZE);for($page=1;$page<=$pages;$page++){$s=$xml->createElement('sitemap');$root->appendChild($s);$this->el($xml,$s,'loc',$this->absolute('/sitemaps/'.rawurlencode((string)$ctx['code']).'/'.rawurlencode((string)$ctx['locale_code']).'/'.$page.'.xml'));}}
+        foreach($contexts as $ctx){if($this->landingPages->indexable((int)$ctx['id'],(string)$ctx['locale_code'])!==[]){$s=$xml->createElement('sitemap');$root->appendChild($s);$this->el($xml,$s,'loc',$this->absolute('/sitemaps/'.rawurlencode((string)$ctx['code']).'/'.rawurlencode((string)$ctx['locale_code']).'/landing.xml'));}$count=(int)$this->db->fetchOne('SELECT COUNT(*) FROM mc_seo_route sr WHERE sr.store_id=? AND sr.locale=? AND sr.indexable=1 AND '.self::VISIBLE_ARTICLE,[(int)$ctx['id'],(string)$ctx['locale_code']]);if($count<1)continue;$pages=(int)ceil($count/self::PAGE_SIZE);for($page=1;$page<=$pages;$page++){$s=$xml->createElement('sitemap');$root->appendChild($s);$this->el($xml,$s,'loc',$this->absolute('/sitemaps/'.rawurlencode((string)$ctx['code']).'/'.rawurlencode((string)$ctx['locale_code']).'/'.$page.'.xml'));}}
+        return $this->xml($xml,600);
+    }
+
+    #[Route('/sitemaps/{storeCode}/{locale}/landing.xml',name:'public_sitemap_landings',methods:['GET'],requirements:['storeCode'=>'[A-Za-z0-9_-]+','locale'=>'[A-Za-z0-9_-]+'])]
+    public function landingPages(string $storeCode,string $locale): Response
+    {
+        $storeId=(int)$this->db->fetchOne("SELECT s.id FROM mc_store s JOIN mc_store_locale sl ON sl.store_id=s.id AND sl.locale_code=? AND sl.enabled=1 WHERE s.code=? AND s.status='active'",[$locale,$storeCode]);
+        if($storeId<1)throw $this->createNotFoundException();
+        $xml=new DOMDocument('1.0','UTF-8');$xml->formatOutput=true;$root=$xml->createElement('urlset');$root->setAttribute('xmlns','http://www.sitemaps.org/schemas/sitemap/0.9');$xml->appendChild($root);
+        foreach($this->landingPages->indexable($storeId,$locale) as $row){$u=$xml->createElement('url');$root->appendChild($u);$this->el($xml,$u,'loc',$this->absolute($this->prefixes->prefixOf($storeId,$locale).'/landing/'.$row['slug']));$this->el($xml,$u,'lastmod',substr($row['lastmod'],0,10));}
         return $this->xml($xml,600);
     }
 

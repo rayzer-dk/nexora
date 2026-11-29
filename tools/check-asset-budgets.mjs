@@ -50,6 +50,7 @@ const checks = [
   ['page_css_landing', 'assets/storefront/landing.css'],
   ['admin_core_css', 'assets/admin/admin-runtime.css'],
   ['admin_feature_css', 'assets/admin/admin-builder-media.css'],
+  ['admin_landing_css', 'assets/admin/landing-editor.css'],
   ['admin_runtime_js', 'assets/storefront/admin-runtime.js'],
 ];
 for (const [budgetKey, entryKey] of checks) {
