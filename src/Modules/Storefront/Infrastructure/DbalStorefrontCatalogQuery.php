@@ -151,6 +151,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         int $limit = 24,
         ?string $search = null,
         ?ProductCatalogFilter $filter = null,
+        bool $includeTotal = true,
     ): array {
         $page = max(1, $page);
         $limit = min(60, max(1, $limit));
@@ -229,6 +230,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         }
 
         $acceleratedSearchIds = null;
+        $requiresJoinedSearch = false;
         if (trim($filter->search) !== '') {
             $accelerated = $this->searchCandidates->candidates($context, $filter->search, 5000);
             if ($accelerated !== null) {
@@ -263,6 +265,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
                         array_push($filterParams, $like, $like, $like, $like, $like, $like, $like);
                     }
                     if ($alternativeSql !== []) {
+                        $requiresJoinedSearch = true;
                         $conditions[] = '(' . implode(' OR ', $alternativeSql) . ')';
                     }
                 }
@@ -270,13 +273,14 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         }
 
         $where = implode(' AND ', $conditions);
-        $priceJoin = "JOIN mc_price pr ON pr.id=(SELECT px.id FROM mc_price px WHERE px.variant_id=v.id AND px.store_id=? AND (px.market_id=? OR px.market_id IS NULL) AND px.currency=? AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1 AND (px.max_quantity IS NULL OR px.max_quantity>=1) AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6)) AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6)) ORDER BY (px.market_id IS NOT NULL) DESC,px.priority ASC,px.id DESC LIMIT 1)";
+        $pricePredicate = "px.variant_id=v.id AND px.store_id=? AND (px.market_id=? OR px.market_id IS NULL) AND px.currency=? AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1 AND (px.max_quantity IS NULL OR px.max_quantity>=1) AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6)) AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6))";
+        $priceJoin = "JOIN mc_price pr ON pr.id=(SELECT px.id FROM mc_price px FORCE INDEX (idx_price_context) WHERE {$pricePredicate} ORDER BY (px.market_id IS NOT NULL) DESC,px.priority ASC,px.id DESC LIMIT 1)";
 
         $baseJoins = "FROM mc_product p
                 JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?
                 JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=?
-                JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=? AND pt.locale=?
-                JOIN mc_product_variant v ON v.product_id=p.id AND v.status='active' AND v.sort_order=0
+                JOIN mc_product_translation pt FORCE INDEX (uq_product_translation_locale) ON pt.product_id=p.id AND pt.store_id=? AND pt.locale=?
+                JOIN mc_product_variant v FORCE INDEX (idx_variant_product_status_sort) ON v.product_id=p.id AND v.status='active' AND v.sort_order=0
                 LEFT JOIN mc_brand b ON b.id=p.brand_id
                 LEFT JOIN mc_product_purchase_policy ppp ON ppp.product_id=p.id
                 {$priceJoin}";
@@ -290,14 +294,36 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
             $context->marketId,
             $context->currency,
         ];
-        $count = (int) $this->connection->fetchOne(
-            "SELECT COUNT(DISTINCT p.id) {$baseJoins} WHERE {$where}",
-            [...$baseParams, ...$filterParams],
-        );
+        $count = 0;
+        if ($includeTotal) {
+            if (!$requiresJoinedSearch && !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null) {
+                // Without a price filter, eligibility needs only an existing price, not its winning row.
+                $countWhere = implode(' AND ', array_filter($conditions, static fn (string $condition): bool => $condition !== 'pr.amount_minor IS NOT NULL'));
+                $count = (int) $this->connection->fetchOne(
+                    "SELECT COUNT(*) FROM mc_product p
+                     JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?
+                     JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=?
+                     JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=? AND pt.locale=?
+                     WHERE EXISTS (SELECT 1 FROM mc_product_variant v JOIN mc_price px FORCE INDEX (idx_price_context) ON {$pricePredicate}
+                         WHERE v.product_id=p.id AND v.status='active' AND v.sort_order=0)
+                     AND {$countWhere}",
+                    [...$baseParams, ...$filterParams],
+                );
+            } else {
+                $count = (int) $this->connection->fetchOne(
+                    "SELECT COUNT(DISTINCT p.id) {$baseJoins} WHERE {$where}",
+                    [...$baseParams, ...$filterParams],
+                );
+            }
+        }
 
         $orderParams = [];
         $safeStoreId = (int) $context->storeId;
-        $popularJoin = $filter->sort === ProductCatalogFilter::SORT_POPULAR
+        $popularHasSales = $filter->sort === ProductCatalogFilter::SORT_POPULAR && (bool) $this->connection->fetchOne(
+            "SELECT 1 FROM mc_sales_order so JOIN mc_sales_order_item soi ON soi.order_id=so.id WHERE so.store_id=? AND so.status NOT IN ('cancelled','expired','rejected') AND so.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 180 DAY) LIMIT 1",
+            [$safeStoreId],
+        );
+        $popularJoin = $popularHasSales
             ? "LEFT JOIN (SELECT soi.product_id,SUM(soi.quantity) AS sold FROM mc_sales_order_item soi JOIN mc_sales_order so ON so.id=soi.order_id AND so.store_id={$safeStoreId} AND so.status NOT IN ('cancelled','expired','rejected') AND so.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 180 DAY) GROUP BY soi.product_id) pop ON pop.product_id=p.id"
             : '';
         $orderBy = match ($filter->sort) {
@@ -307,8 +333,9 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
             ProductCatalogFilter::SORT_NAME_DESC => 'pt.name DESC,p.id DESC',
             // Sales of the last 180 days come from one grouped join (see $popularJoin): a correlated subquery per product made the home page
             // and every "popular" list grow linearly with the catalog (0.6 s at 10 000 products).
-            ProductCatalogFilter::SORT_POPULAR => 'COALESCE(pop.sold,0) DESC,sp.published_at DESC,p.id DESC',
-            default => 'sp.published_at DESC,p.updated_at DESC,p.id DESC',
+            ProductCatalogFilter::SORT_POPULAR => $popularHasSales ? 'COALESCE(pop.sold,0) DESC,sp.published_at DESC,p.id DESC' : 'sp.published_at DESC,sp.product_id DESC',
+            // Indexed publication order with product id as the deterministic tie-breaker.
+            default => 'sp.published_at DESC,sp.product_id DESC',
         };
         if ($categoryId !== null && $filter->sort === ProductCatalogFilter::SORT_NEWEST && trim($filter->search) === '') {
             try {
@@ -319,7 +346,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
                     'price_desc' => 'pr.amount_minor IS NULL ASC,pr.amount_minor DESC,p.id DESC',
                     'rating' => 'rating_value DESC,review_count DESC,p.id DESC',
                     'stock' => 'available_quantity DESC,p.id DESC',
-                    'newest' => 'sp.published_at DESC,p.updated_at DESC,p.id DESC',
+                    'newest' => 'sp.published_at DESC,sp.product_id DESC',
                     default => $manualOrder,
                 };
             } catch (\Throwable) {
@@ -373,10 +400,35 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         // ~0.6 s at 10 000 products and grow with the catalog. Merchandising orders that sort by those computed columns keep the single query.
         $offset0 = $offset;
         if (preg_match('/\b(rating_value|review_count|available_quantity)\b/', $orderBy) !== 1) {
-            $pageIds = array_map('intval', $this->connection->fetchFirstColumn(
-                'SELECT p.id ' . $fromWhere($where) . " ORDER BY {$orderBy} LIMIT {$limit} OFFSET {$offset}",
-                [...$joinParams, ...$filterParams, ...$orderParams],
-            ));
+            // Drive indexed newest pages from store publications, without card-only tax joins.
+            $indexedNewest = $orderBy === 'sp.published_at DESC,sp.product_id DESC';
+            $candidateJoins = $baseJoins;
+            if ($indexedNewest) {
+                $candidateJoins = str_replace(
+                    "FROM mc_product p\n                JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?",
+                    "FROM mc_store_product sp FORCE INDEX (idx_store_product_publish)\n                JOIN mc_product p ON p.id=sp.product_id AND sp.store_id=?",
+                    $candidateJoins,
+                );
+            }
+            $candidateWhere = $where;
+            $candidateParams = [...$baseParams, $context->storeId, $context->locale, ...$filterParams, ...$orderParams];
+            if ($filter->minPriceMinor === null && $filter->maxPriceMinor === null && !str_contains($orderBy, 'pr.amount_minor')) {
+                // A candidate only needs a valid price. Resolve the winning price and its other
+                // fields after pagination instead of sorting price rows for every matching product.
+                $candidateJoins = str_replace($priceJoin, '', $candidateJoins);
+                $candidateJoins = str_replace('LEFT JOIN mc_product_purchase_policy ppp ON ppp.product_id=p.id', '', $candidateJoins);
+                if (!$requiresJoinedSearch) {
+                    $candidateJoins = str_replace('LEFT JOIN mc_brand b ON b.id=p.brand_id', '', $candidateJoins);
+                }
+                $candidateWhere = str_replace('pr.amount_minor IS NOT NULL', "EXISTS (SELECT 1 FROM mc_price px FORCE INDEX (idx_price_context) WHERE {$pricePredicate})", $candidateWhere);
+                $candidateParams = [...array_slice($baseParams, 0, 4), $context->storeId, $context->locale,
+                    ...array_slice($baseParams, 4), ...$filterParams, ...$orderParams];
+            }
+            $candidateSql = ($indexedNewest ? 'SELECT STRAIGHT_JOIN p.id ' : 'SELECT p.id ') . $candidateJoins
+                . " {$popularJoin}
+                JOIN mc_seo_route sr ON sr.store_id=? AND sr.locale=? AND sr.entity_type='product' AND sr.entity_public_id=p.public_id
+                WHERE {$candidateWhere} ORDER BY {$orderBy} LIMIT {$limit} OFFSET {$offset}";
+            $pageIds = array_map('intval', $this->connection->fetchFirstColumn($candidateSql, $candidateParams));
             if ($pageIds === []) {
                 return ['items' => [], 'total' => $count, 'page' => $page, 'pages' => max(1, (int) ceil($count / $limit))];
             }
@@ -392,6 +444,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         ];
         $rows = $this->connection->fetchAllAssociative($sql, $queryParams);
         $items = $this->badges->decorate(array_map(fn(array $r): array => $this->productCardRow($r, $context), $rows), $context->storeId, $context->locale);
+        if (!$includeTotal) { $count = count($items); }
         return ['items'=>$items,'total'=>$count,'page'=>$page,'pages'=>max(1,(int)ceil($count/$limit))];
     }
 
@@ -481,7 +534,19 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
              JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active'
              JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=? AND mp.status='active'
              JOIN mc_product_variant v ON v.product_id=p.id AND v.status='active' AND v.sort_order=0
-             LEFT JOIN mc_price pr ON pr.id=(SELECT px.id FROM mc_price px WHERE px.variant_id=v.id AND px.store_id=? AND (px.market_id=? OR px.market_id IS NULL) AND px.currency=? AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1 AND (px.max_quantity IS NULL OR px.max_quantity>=1) AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6)) AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6)) ORDER BY (px.market_id IS NOT NULL) DESC,px.priority ASC,px.id DESC LIMIT 1)
+             JOIN (
+                SELECT ranked.variant_id,ranked.amount_minor
+                FROM (
+                    SELECT px.variant_id,px.amount_minor,
+                           ROW_NUMBER() OVER (PARTITION BY px.variant_id ORDER BY (px.market_id IS NOT NULL) DESC,px.priority ASC,px.id DESC) AS price_rank
+                    FROM mc_price px
+                    WHERE px.store_id=? AND (px.market_id=? OR px.market_id IS NULL) AND px.currency=?
+                      AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1
+                      AND (px.max_quantity IS NULL OR px.max_quantity>=1)
+                      AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6))
+                      AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6))
+                ) ranked WHERE ranked.price_rank=1
+             ) pr ON pr.variant_id=v.id
              WHERE p.status='published'{$categorySql} AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p.id AND pxh.hidden=1)",
             $priceParams,
         );

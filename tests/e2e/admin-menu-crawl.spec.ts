@@ -20,6 +20,13 @@ test('every left-menu link of the admin opens without an error', async ({ page }
   const links = [...new Set(hrefs.filter((href) => href.startsWith('/admin')))];
   expect(links.length, 'menu links found').toBeGreaterThan(30);
 
+  expect(links).toContain('/admin/system/information');
+  const info = await page.goto('/admin/system/information', { waitUntil: 'domcontentloaded' });
+  expect(info?.status()).toBe(200);
+  await expect(page.locator('[data-system-information]')).toContainText('Nexora Commerce');
+  await expect(page.locator('[data-component-family="composer"]')).toContainText('symfony/framework-bundle');
+  await expect(page.locator('[data-component-family="npm"]')).toContainText('vite');
+
   const problems: string[] = [];
   for (const href of links) {
     current = href;

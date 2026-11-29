@@ -7,7 +7,8 @@ import { lucideIcon } from '../shared/lucide-icons.js';
 import { initThemeToggle } from '../shared/theme-toggle.js';
 import { personalizationAllowed, readRecentHistory, writeRecentHistory, clearRecentHistory } from './recently-viewed-store.js';
 import { initDismissibleNotices } from '../shared/dismissible-notices.js';
-import './lightbox.js';
+// Load the full-screen content gallery only on pages that contain a gallery.
+if (document.querySelector('[data-lightbox-scope]')) void import('./lightbox.js').catch(() => {});
 import '../shared/details-popovers.js';
 import { initDatePickers } from '../shared/datepicker.js';
 import './chrome.js';
@@ -330,7 +331,13 @@ function initLiveSearch() {
 
   input.addEventListener('input', () => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(search, 180);
+    controller?.abort();
+    generation += 1;
+    form.classList.remove('is-searching');
+    if (input.value.trim().length < 2) { hide(); return; }
+    const connection = navigator.connection;
+    const constrained = connection?.saveData || /^(?:slow-2g|2g|3g)$/.test(connection?.effectiveType || '');
+    timer = window.setTimeout(search, constrained ? 450 : 180);
   });
   input.addEventListener('focus', () => {
     if (input.value.trim().length >= 2 && results.children.length) {
@@ -446,98 +453,28 @@ document.addEventListener('commerce:content-updated', () => {
 });
 
 document.addEventListener('mc:toast', (event) => toast(event.detail?.message, event.detail?.type === 'error' ? 'error' : 'success', 6000));
-// Quick view: a product card opens in a dialog (photo, price, availability, add to cart) without leaving the list.
-let quickView = null;
-function closeQuickView(immediate = false) {
-  if (!quickView) return;
-  const closing = quickView;
-  quickView = null;
-  document.body.classList.remove('has-quick-view');
-  closing.opener?.focus?.({ preventScroll: true });
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
-  if (immediate || reduced) closing.root.remove();
-  else {
-    closing.root.classList.add('is-closing');
-    window.setTimeout(() => closing.root.remove(), 170);
-  }
-}
-async function openQuickView(card, opener) {
-  closeQuickView(true);
-  const link = q('.catalog-card__body h2 a', card);
-  if (!link) return;
-  const root = document.createElement('div');
-  root.className = 'quick-view';
-  root.dataset.quickViewDialog = '';
-  const backdrop = document.createElement('div');
-  backdrop.className = 'quick-view__backdrop';
-  const dialog = document.createElement('section');
-  dialog.className = 'quick-view__dialog';
-  dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
-  dialog.setAttribute('aria-label', link.textContent.trim());
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'quick-view__close';
-  close.setAttribute('aria-label', t('js_close'));
-  close.append(iconNode('x', 18));
-  const media = document.createElement('div');
-  media.className = 'quick-view__media';
-  const picture = q('.catalog-card__media picture, .catalog-card__media img', card);
-  if (picture) media.append(picture.cloneNode(true));
-  const info = document.createElement('div');
-  info.className = 'quick-view__info';
-  const title = document.createElement('h2');
-  title.textContent = link.textContent.trim();
-  info.append(title);
-  for (const selector of ['.catalog-card__brand', '.catalog-card__meta', '.catalog-card__price']) {
-    const source = q(selector, card);
-    if (source) info.append(source.cloneNode(true));
-  }
-  const text = document.createElement('p');
-  text.className = 'quick-view__text';
-  info.append(text);
-  const buy = q('.catalog-card__actions', card);
-  if (buy) {
-    const actions = buy.cloneNode(true);
-    actions.className = 'quick-view__actions';
-    qa('form[data-card-add-to-cart]', actions).forEach((form) => { delete form.dataset.cardBound; });
-    info.append(actions);
-  }
-  const full = document.createElement('a');
-  full.className = 'quick-view__full';
-  full.href = link.href;
-  full.textContent = t('js_quick_full');
-  info.append(full);
-  dialog.append(close, media, info);
-  root.append(backdrop, dialog);
-  document.body.append(root);
-  document.body.classList.add('has-quick-view');
-  quickView = { root, opener };
-  initProductCardCartActions();
-  const closeNow = () => closeQuickView();
-  close.addEventListener('click', closeNow);
-  backdrop.addEventListener('click', closeNow);
-  close.focus();
-  try {
-    const response = await window.fetch(link.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-    if (response.ok) {
-      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-      text.textContent = (doc.querySelector('meta[name="description"]')?.getAttribute('content') || '').trim();
-    }
-  } catch (_) { /* the description is a bonus */ }
-}
+// Quick view is downloaded on the first actual interaction, not on each storefront page.
+let quickViewRun = 0;
+let quickViewModule = null;
 document.addEventListener('click', (event) => {
   const trigger = event.target.closest?.('[data-quick-view]');
   if (!trigger) return;
   const card = trigger.closest('[data-product-card]');
   if (!card) return;
   event.preventDefault();
-  void openQuickView(card, trigger);
+  const run = ++quickViewRun;
+  quickViewModule ??= import('./quick-view.js').catch(error => { quickViewModule = null; throw error; });
+  void quickViewModule.then(module => {
+    if (run !== quickViewRun || !card.isConnected) return;
+    return module.openQuickView(card, trigger, { q, qa, t, iconNode, initProductCardCartActions });
+  }).catch(() => {
+    if (run !== quickViewRun) return;
+    const link = q('.catalog-card__body h2 a', card);
+    if (link) window.location.assign(link.href);
+  });
 });
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && quickView) closeQuickView();
-});
-document.addEventListener('mc:cart-updated', () => { if (quickView) closeQuickView(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') quickViewRun++; });
+document.addEventListener('mc:cart-updated', () => { quickViewRun++; });
 
 function initProductCardCartActions() {
   qa('[data-card-add-to-cart]').forEach((form) => {

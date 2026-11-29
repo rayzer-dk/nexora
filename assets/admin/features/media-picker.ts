@@ -120,10 +120,14 @@ export function pickMedia(options: { multiple?: boolean } = {}): Promise<PickedM
     const PER_PAGE = 72; // the same page size the library answers with
     let done = false;
     let requestId = 0;
+    let pending: AbortController | null = null;
+    let timer = 0;
+    const cancelLoad = () => { window.clearTimeout(timer); requestId++; pending?.abort(); pending = null; };
 
     const finish = (result: PickedMedia[]) => {
       if (done) return;
       done = true;
+      cancelLoad();
       if (dialog.open) dialog.close();
       dialog.remove();
       resolve(result);
@@ -245,16 +249,20 @@ export function pickMedia(options: { multiple?: boolean } = {}): Promise<PickedM
       pager.replaceChildren(info, ...buttons);
     };
     const load = async (reset: boolean, goto = 1) => {
-      const mine = ++requestId;
+      if (done) return;
+      cancelLoad();
+      const mine = requestId;
+      const request = new AbortController();
+      pending = request;
       const searching = search.value.trim() !== '';
       page = reset ? 1 : Math.max(1, goto);
       note(t('js_loading'));
       const folderParam = searching ? '' : current === null ? 'none' : String(current);
       try {
-        const response = await fetch(`/admin/media.json?q=${encodeURIComponent(search.value.trim())}&folder=${encodeURIComponent(folderParam)}&page=${page}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const response = await fetch(`/admin/media.json?q=${encodeURIComponent(search.value.trim())}&folder=${encodeURIComponent(folderParam)}&page=${page}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: request.signal });
         if (!response.ok) throw new Error('media');
         const data = (await response.json()) as { items?: LibraryItem[]; total?: number; folders?: Folder[] };
-        if (mine !== requestId) return;
+        if (done || mine !== requestId || request.signal.aborted) return;
         folders = (data.folders ?? []).map((f) => ({ id: Number(f.id), parent_id: f.parent_id === null || f.parent_id === undefined ? null : Number(f.parent_id), name: String(f.name) }));
         if (current !== null && !folderById(current)) current = null;
         renderPath();
@@ -281,8 +289,8 @@ export function pickMedia(options: { multiple?: boolean } = {}): Promise<PickedM
         if (nodes.length === 0) note(searching ? t('js_no_images') : t('js_media_empty_folder'));
         renderPager();
       } catch {
-        if (mine === requestId) note(t('js_media_unavailable'));
-      }
+        if (!done && mine === requestId && !request.signal.aborted) note(t('js_media_unavailable'));
+      } finally { if (pending === request) pending = null; }
     };
 
     const open = (id: number | null) => {
@@ -292,9 +300,8 @@ export function pickMedia(options: { multiple?: boolean } = {}): Promise<PickedM
       void load(true);
     };
 
-    let timer = 0;
     search.addEventListener('input', () => {
-      window.clearTimeout(timer);
+      cancelLoad();
       timer = window.setTimeout(() => void load(true), 220);
     });
     up.addEventListener('click', () => open(folderById(current)?.parent_id ?? null));

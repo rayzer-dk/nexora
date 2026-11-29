@@ -62,6 +62,10 @@ if (checkout) {
   let pointTimer = null;
   let cityRun = 0;
   let pointRun = 0;
+  let cityRequest = null;
+  let pointRequest = null;
+  const cancelPoints = () => { clearTimeout(pointTimer); pointRun++; pointRequest?.abort(); pointRequest = null; };
+  const cancelCities = () => { clearTimeout(cityTimer); cityRun++; cityRequest?.abort(); cityRequest = null; cancelPoints(); };
 
   const currentCarrier = () => carrierRadios.find((radio) => radio.checked)?.value || '';
   const isPickup = () => currentCarrier() === 'self_pickup';
@@ -75,8 +79,8 @@ if (checkout) {
     manualToggle?.setAttribute('aria-expanded', show ? 'true' : 'false');
     if (show && focus) manualInput?.focus();
   };
-  const fetchJson = async (url) => {
-    const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+  const fetchJson = async (url, signal) => {
+    const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   };
@@ -104,6 +108,7 @@ if (checkout) {
     if (cityName) cityName.value = '';
   };
   const resetRemote = () => {
+    cancelCities();
     selectedCity = null;
     if (cityInput) cityInput.value = '';
     if (pointInput) { pointInput.value = ''; pointInput.disabled = true; pointInput.placeholder = i18n.branchPlaceholder; }
@@ -116,6 +121,7 @@ if (checkout) {
     setStatus('');
   };
   const applyCarrier = (initial = false) => {
+    if (!initial) cancelCities();
     const pickup = isPickup();
     carrierRadios.forEach((radio) => radio.closest('.ck-choice')?.classList.toggle('is-selected', radio.checked));
     const custom = carrierRadios.some((radio) => radio.checked && radio.hasAttribute('data-custom'));
@@ -130,7 +136,8 @@ if (checkout) {
 
   const searchCities = async () => {
     const query = cityInput.value.trim();
-    const run = ++cityRun;
+    cancelCities();
+    const run = cityRun;
     selectedCity = null;
     if (cityId) cityId.value = '';
     if (cityName) cityName.value = '';
@@ -140,9 +147,11 @@ if (checkout) {
     clearResults(pointResults, pointInput);
     if (query.length < 2) { clearResults(cityResults, cityInput); setStatus(''); return; }
     setStatus(i18n.searching);
+    const request = new AbortController();
+    cityRequest = request;
     try {
-      const data = await fetchJson(`/api/shipping/cities?provider=${encodeURIComponent(currentCarrier())}&country=${encodeURIComponent(country)}&q=${encodeURIComponent(query)}&limit=12`);
-      if (run !== cityRun) return;
+      const data = await fetchJson(`/api/shipping/cities?provider=${encodeURIComponent(currentCarrier())}&country=${encodeURIComponent(country)}&q=${encodeURIComponent(query)}&limit=12`, request.signal);
+      if (run !== cityRun || request.signal.aborted) return;
       const items = data.items || [];
       renderOptions(cityResults, cityInput, items, (item) => {
         selectedCity = item;
@@ -157,22 +166,25 @@ if (checkout) {
       });
       if (items.length === 0) { setStatus(i18n.noCity); showManual(true); } else setStatus('');
     } catch (_) {
-      if (run !== cityRun) return;
+      if (run !== cityRun || request.signal.aborted) return;
       clearResults(cityResults, cityInput);
       setStatus(i18n.citiesFailed);
       showManual(true);
-    }
+    } finally { if (cityRequest === request) cityRequest = null; }
   };
   const searchPoints = async () => {
     if (!selectedCity) return;
     const query = pointInput.value.trim();
-    const run = ++pointRun;
+    cancelPoints();
+    const run = pointRun;
+    const request = new AbortController();
+    pointRequest = request;
     if (pointId) pointId.value = '';
     if (pointName) pointName.value = '';
     try {
       const params = new URLSearchParams({ provider: currentCarrier(), country, city_id: selectedCity.id || '', city_name: selectedCity.name || '', q: query, limit: '20' });
-      const data = await fetchJson(`/api/shipping/points?${params.toString()}`);
-      if (run !== pointRun) return;
+      const data = await fetchJson(`/api/shipping/points?${params.toString()}`, request.signal);
+      if (run !== pointRun || request.signal.aborted) return;
       const items = data.items || [];
       renderOptions(pointResults, pointInput, items, (item) => {
         const label = item.address ? `${item.name} — ${item.address}` : item.name;
@@ -186,22 +198,22 @@ if (checkout) {
       else if (items.length === 0 && query === '') { setStatus(i18n.pointsFailed); showManual(true); }
       else setStatus('');
     } catch (_) {
-      if (run !== pointRun) return;
+      if (run !== pointRun || request.signal.aborted) return;
       clearResults(pointResults, pointInput);
       setStatus(i18n.pointsFailed);
       showManual(true);
-    }
+    } finally { if (pointRequest === request) pointRequest = null; }
   };
 
   carrierRadios.forEach((radio) => radio.addEventListener('change', () => applyCarrier()));
   qa('input[name="pickup_choice"]').forEach((radio) => radio.addEventListener('change', syncPickup));
-  cityInput?.addEventListener('input', () => { clearTimeout(cityTimer); cityTimer = setTimeout(searchCities, 250); });
-  pointInput?.addEventListener('input', () => { clearTimeout(pointTimer); pointTimer = setTimeout(searchPoints, 250); });
-  pointInput?.addEventListener('focus', () => { if (selectedCity && !pointInput.value && !pointId?.value) searchPoints(); });
+  cityInput?.addEventListener('input', () => { cancelCities(); selectedCity = null; if (cityId) cityId.value = ''; if (cityName) cityName.value = ''; if (pointId) pointId.value = ''; if (pointName) pointName.value = ''; if (pointInput) { pointInput.disabled = true; pointInput.value = ''; } clearResults(cityResults, cityInput); clearResults(pointResults, pointInput); cityTimer = setTimeout(searchCities, 250); });
+  pointInput?.addEventListener('input', () => { cancelPoints(); if (pointId) pointId.value = ''; if (pointName) pointName.value = ''; clearResults(pointResults, pointInput); pointTimer = setTimeout(searchPoints, 250); });
+  pointInput?.addEventListener('focus', () => { if (selectedCity && !pointRequest && !pointInput.value && !pointId?.value) searchPoints(); });
   // "Enter the address manually" only ever opens the field: a city lookup may already have opened it on its own, and a toggle would then close it.
   manualToggle?.addEventListener('click', () => showManual(true, true));
   [cityInput, pointInput].forEach((input) => input?.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { clearResults(cityResults, cityInput); clearResults(pointResults, pointInput); }
+    if (event.key === 'Escape') { cancelCities(); setStatus(''); clearResults(cityResults, cityInput); clearResults(pointResults, pointInput); }
     if (event.key === 'ArrowDown') { const box = input === cityInput ? cityResults : pointResults; const first = box?.querySelector('button'); if (first) { event.preventDefault(); first.focus(); } }
   }));
   [cityResults, pointResults].forEach((box) => box?.addEventListener('keydown', (event) => {

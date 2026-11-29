@@ -66,14 +66,14 @@ final class StorefrontCatalogController extends AbstractController
         $query = mb_substr($query, 0, 80, 'UTF-8');
         try {
             $context = $this->contexts->resolve($request);
-            $result = $this->catalog->products($context, null, 1, 6, $query);
+            $suggestions = $this->catalog->suggestProducts($context, $query);
             $items = array_map(static fn (array $item): array => [
                 'name' => (string) ($item['name'] ?? ''),
                 'url' => (string) ($item['url'] ?? '/catalog'),
                 'price' => (string) ($item['price'] ?? ''),
                 'image' => (string) ($item['image'] ?? '/assets/product-placeholder.svg'),
                 'availability' => (string) ($item['availability_label'] ?? ''),
-            ], $result['items']);
+            ], $suggestions);
             return $this->json(['items' => $items], 200, ['Cache-Control' => 'private, max-age=30']);
         } catch (\Throwable) {
             // Search suggestions are optional progressive enhancement. The regular catalog search remains usable.

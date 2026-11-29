@@ -1,10 +1,11 @@
 {
   "name": "nexora-commerce-ui",
   "private": true,
-  "version": "4.0.22",
+  "version": "4.0.23",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:unit": "node --test tests/js/*.test.js",
     "build": "vite build",
     "typecheck": "vue-tsc -p tsconfig.json --noEmit",
     "audit": "npm audit --omit=dev",

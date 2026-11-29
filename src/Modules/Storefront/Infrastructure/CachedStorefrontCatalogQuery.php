@@ -68,20 +68,48 @@ final readonly class CachedStorefrontCatalogQuery
             'page' => $page,
             'limit' => $limit,
             'search' => $filter->search,
-            'brand' => $filter->brandIds,
+            'brand' => $filter->cacheBrandIds(),
             'stock' => $filter->inStockOnly,
             'min' => $filter->minPriceMinor,
             'max' => $filter->maxPriceMinor,
             'sort' => $filter->sort,
-            'attrs' => $filter->attributeFilters,
+            'attrs' => $filter->cacheAttributeFilters(),
             'rating' => $filter->minRating,
         ];
 
         return $this->cache->get($this->key('products', $context, $payload), function (ItemInterface $item) use ($context, $categoryId, $page, $limit, $filter): array {
             // Short TTL deliberately bounds display staleness. Cart and checkout always revalidate live stock and price.
+            $result = $this->inner->products($context, $categoryId, $page, $limit, null, $filter);
             $item->expiresAfter(8);
-            return $this->inner->products($context, $categoryId, $page, $limit, null, $filter);
-        });
+            return $result;
+        }, 0.0);
+    }
+
+    /** Homepage lists have no pager: do not count the entire catalog for each block.
+     * @return list<array<string,mixed>>
+     */
+    public function homeProducts(StorefrontContext $context, int $limit, ?ProductCatalogFilter $filter = null): array
+    {
+        $limit = min(24, max(1, $limit));
+        $filter ??= new ProductCatalogFilter();
+        return $this->cache->get($this->key('home-products', $context, [$limit, $filter]), function (ItemInterface $item) use ($context, $limit, $filter): array {
+            $result = $this->inner->products($context, null, 1, $limit, null, $filter, false)['items'];
+            $item->expiresAfter(8);
+            return $result;
+        }, 0.0);
+    }
+
+    /** Search suggestions need six cards, not a full count of matching products.
+     * @return list<array<string,mixed>>
+     */
+    public function suggestProducts(StorefrontContext $context, string $search): array
+    {
+        $filter = new ProductCatalogFilter(search: trim($search));
+        return $this->cache->get($this->key('suggest-products', $context, [$filter->search]), function (ItemInterface $item) use ($context, $filter): array {
+            $result = $this->inner->products($context, null, 1, 6, null, $filter, false)['items'];
+            $item->expiresAfter(8);
+            return $result;
+        }, 0.0);
     }
 
     /** @return array{items:list<array<string,mixed>>,next_cursor:?int} */
@@ -103,7 +131,7 @@ final readonly class CachedStorefrontCatalogQuery
             }
             $item->expiresAfter(60);
             return $this->inner->catalogFacets($context, $categoryId);
-        });
+        }, 0.0);
     }
 
     /** @return array<string,mixed>|null */
@@ -121,7 +149,7 @@ final readonly class CachedStorefrontCatalogQuery
         return $this->cache->get($this->key('product', $context, [$publicId, $selectedVariantPublicId]), function (ItemInterface $item) use ($context, $publicId, $selectedVariantPublicId): ?array {
             $item->expiresAfter(8);
             return $this->inner->productByPublicId($context, $publicId, $selectedVariantPublicId);
-        });
+        }, 0.0);
     }
 
     /** @param array<mixed> $parts */
