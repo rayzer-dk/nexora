@@ -474,7 +474,7 @@ final class LandingContent
             $row = is_array($input[$key] ?? null) ? $input[$key] : [];
             foreach (self::SECTION_STYLE_OPTIONS as $property => $allowed) {
                 $value = $row[$property] ?? null;
-                $styles[$key][$property] = is_string($value) && in_array($value, $allowed, true) ? $value : 'auto';
+                $styles[$key][$property] = is_string($value) && in_array($value, $allowed, true) ? $value : $allowed[0];
             }
         }
 

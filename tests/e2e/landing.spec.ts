@@ -24,6 +24,7 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
     await expectNoServerError(page);
     await expect(page.locator('.lp-hero h1')).toBeVisible();
     await expect(page.locator('.lp-card')).toHaveCount(6);
+    await expect(page.locator('[data-landing-section="hero"]')).not.toHaveAttribute('data-lp-device', 'auto');
     await expect(page.locator('.lp-faq details')).toHaveCount(5);
     await expect(page.locator('#contact form.lp-form')).toBeVisible();
     // The shop is switched off in this profile.
