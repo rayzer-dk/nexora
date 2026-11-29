@@ -14,7 +14,7 @@
             <button type="button" class="admin-button" data-landing-width="390px" aria-pressed="false">{{ ui_icon('smartphone', 16) }} {{ ui_text('admin.landing.preview.mobile') }}</button>
             <button type="button" class="admin-button" data-landing-preview-refresh>{{ ui_icon('refresh-cw', 16) }} {{ ui_text('admin.landing.preview.refresh') }}</button>
         </div>
-        <iframe name="landing-preview-frame" data-landing-preview-frame title="{{ ui_text('admin.landing.preview.title') }}" sandbox="allow-same-origin" style="display:block;width:100%;max-width:100%;height:640px;margin-inline:auto;border:1px solid var(--mc-color-border);border-radius:8px"></iframe>
+        <iframe name="landing-preview-frame" data-landing-preview-frame data-move-up="{{ ui_text('admin.landing.design.move_up') }}" data-move-down="{{ ui_text('admin.landing.design.move_down') }}" title="{{ ui_text('admin.landing.preview.title') }}" sandbox="allow-same-origin" style="display:block;width:100%;max-width:100%;height:640px;margin-inline:auto;border:1px solid var(--mc-color-border);border-radius:8px"></iframe>
     </div>
     <button type="submit" name="preview" value="1" formmethod="post" formaction="{{ path('admin_appearance_landing_preview') }}" formtarget="landing-preview-frame" formnovalidate data-landing-preview-submit hidden></button>
 </section>
@@ -67,7 +67,7 @@
 {% endfor %}
 </div>
 <div class="admin-form-grid">
-{% for key, options in {preset: ['studio','editorial','business','classic'], hero_layout: ['auto','split','center','image','cover'], hero_height: ['normal','full'], hero_effect: ['none','parallax'], button_effect: ['none','lift','press'], features_layout: ['auto','grid','bento','list'], spacing: ['normal','compact','airy']} %}
+{% for key, options in {preset: ['studio','editorial','business','classic'], hero_layout: ['auto','split','center','image','cover'], hero_height: ['normal','full'], hero_effect: ['none','parallax'], button_effect: ['none','lift','press'], button_shape: ['default','rounded','square','pill'], button_size: ['default','compact','large'], features_layout: ['auto','grid','bento','list'], spacing: ['normal','compact','airy']} %}
 <label><span>{{ ui_text('admin.landing.design.' ~ key) }}</span><select name="design[{{ key }}]">{% for option in options %}<option value="{{ option }}"{{ content.design[key] == option ? ' selected' : '' }}>{{ ui_text('admin.landing.design.' ~ option) }}</option>{% endfor %}</select></label>
 {% endfor %}
 <label class="admin-check"><input type="checkbox" name="design[mobile_cta]" value="1"{{ content.design.mobile_cta ? ' checked' : '' }}><span>{{ ui_text('admin.landing.design.mobile_cta') }}</span></label>

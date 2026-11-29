@@ -3638,6 +3638,73 @@ function initLandingEditor() {
       if (event.target instanceof Element && event.target.closest('[data-landing-add], [data-landing-remove]')) schedule();
     });
     form?.addEventListener('dragend', schedule);
+    let focusSection = '';
+    let focusDirection = '';
+    frame?.addEventListener('load', () => {
+      const doc = frame.contentDocument;
+      const order = q('.admin-landing-order', form);
+      if (!doc || !order) return;
+      const sections = Array.from(doc.querySelectorAll('.lp-page > [data-landing-section]'));
+      const row = key => Array.from(order.children).find(item => item.dataset.sortId === key);
+      const keyOf = node => node.dataset.landingSection;
+      let dragging = null;
+      const move = (source, target, after, direction = '') => {
+        const a = row(keyOf(source)), b = row(keyOf(target));
+        if (!a || !b || a === b) return;
+        order.insertBefore(a, after ? b.nextSibling : b);
+        target.parentNode.insertBefore(source, after ? target.nextSibling : target);
+        focusSection = keyOf(source);
+        focusDirection = direction;
+        form.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      sections.forEach((section) => {
+        const tools = doc.createElement('div');
+        tools.dataset.lpPreviewTools = '';
+        const handle = row(keyOf(section))?.querySelector('.admin-sort-handle')?.cloneNode(true);
+        if (!handle) return;
+        handle.dataset.lpPreviewDrag = '';
+        handle.addEventListener('dragstart', event => {
+          dragging = section;
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', keyOf(section));
+          }
+        });
+        handle.addEventListener('dragend', () => { dragging = null; });
+        section.addEventListener('dragover', event => { if (dragging && dragging !== section) event.preventDefault(); });
+        section.addEventListener('drop', event => {
+          if (!dragging || dragging === section) return;
+          event.preventDefault();
+          const box = section.getBoundingClientRect();
+          move(dragging, section, event.clientY > box.top + box.height / 2);
+          dragging = null;
+        });
+        const step = direction => {
+          const visible = Array.from(section.parentNode.children).filter(el => el.hasAttribute('data-landing-section') && el.getClientRects().length > 0);
+          const target = visible[visible.indexOf(section) + (direction === 'up' ? -1 : 1)];
+          if (target) move(section, target, direction === 'down', direction);
+        };
+        handle.addEventListener('keydown', event => {
+          if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+          event.preventDefault();
+          step(event.key === 'ArrowUp' ? 'up' : 'down');
+        });
+        tools.append(handle);
+        for (const direction of ['up', 'down']) {
+          const button = doc.createElement('button');
+          button.type = 'button';
+          button.dataset.lpPreviewMove = direction;
+          button.textContent = direction === 'up' ? '↑' : '↓';
+          button.setAttribute('aria-label', direction === 'up' ? frame.dataset.moveUp : frame.dataset.moveDown);
+          button.addEventListener('click', () => step(direction));
+          tools.append(button);
+        }
+        section.prepend(tools);
+        if (keyOf(section) === focusSection && focusDirection) tools.querySelector('[data-lp-preview-move="' + focusDirection + '"]')?.focus({ preventScroll: true });
+      });
+      focusSection = '';
+      focusDirection = '';
+    });
     frame?.addEventListener('load', () => {
       try {
         frame.contentDocument?.addEventListener('click', (event) => {

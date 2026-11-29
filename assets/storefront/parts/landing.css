@@ -225,3 +225,10 @@
 @media (prefers-reduced-motion: reduce) {
   .lp-page *, .lp-page *::before, .lp-page *::after { animation: none; transition: none; }
 }
+
+/* Parent admin editor inserts these controls only into its sandboxed preview. */
+[data-landing-section]:has(> [data-lp-preview-tools]) { position:relative; }
+[data-lp-preview-tools] { position:absolute; z-index:5; inset-block-start:8px; inset-inline-end:8px; display:flex; gap:4px; background:var(--mc-color-surface); padding:4px; border:1px solid var(--mc-color-border); border-radius:var(--mc-radius-md); }
+[data-lp-preview-tools] button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--mc-color-border); border-radius:var(--mc-radius-sm); color:var(--mc-color-text); background:var(--mc-color-surface); cursor:pointer; }
+[data-lp-preview-tools] [data-lp-preview-drag] { cursor:grab; }
+[data-lp-preview-tools] button:focus-visible { outline:2px solid var(--mc-color-primary); }

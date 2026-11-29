@@ -6886,4 +6886,13 @@ return [
     'admin.landing.design.parallax' => 'Параллакс фото обложки',
     'admin.landing.design.lift' => 'Подъём',
     'admin.landing.design.press' => 'Нажатие',
+    'admin.landing.design.button_shape' => 'Форма кнопок',
+    'admin.landing.design.button_size' => 'Размер кнопок',
+    'admin.landing.design.default' => 'По умолчанию',
+    'admin.landing.design.rounded' => 'Скруглённые',
+    'admin.landing.design.square' => 'Прямоугольные',
+    'admin.landing.design.pill' => 'Капсула',
+    'admin.landing.design.large' => 'Большие',
+    'admin.landing.design.move_up' => 'Переместить вверх',
+    'admin.landing.design.move_down' => 'Переместить вниз',
 ];

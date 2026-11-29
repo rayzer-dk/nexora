@@ -55,9 +55,18 @@ test('a landing-profile site opens on the one-page landing, editable from the ad
     await section.locator('select[name="section_style[pricing][animation]"]').selectOption('stagger');
     await section.locator('select[name="section_style[pricing][speed]"]').selectOption('fast');
     await page.locator('select[name="design[hero_height]"]').selectOption('full');
+    await page.locator('select[name="design[button_shape]"]').selectOption('square');
+    await page.locator('select[name="design[button_size]"]').selectOption('large');
     await page.locator('[data-landing-preview-toggle]').click();
     const preview = page.frameLocator('[data-landing-preview-frame]');
     await expect(preview.locator('.lp-hero h1')).toHaveText(marker);
+    await expect(preview.locator('.lp-hero .lp-btn--primary')).toHaveCSS('border-radius', '0px');
+    await expect(preview.locator('.lp-hero .lp-btn--primary')).toHaveCSS('min-height', '60px');
+    await preview.locator('[data-landing-section="stats"] [data-lp-preview-move="up"]').click();
+    await expect(page.locator('.admin-landing-order > li').first()).toHaveAttribute('data-sort-id', 'stats');
+    await expect(preview.locator('.lp-page > [data-landing-section]').first()).toHaveAttribute('data-landing-section', 'stats');
+    await preview.locator('[data-landing-section="stats"] [data-lp-preview-move="down"]').click();
+    await expect(page.locator('.admin-landing-order > li').first()).toHaveAttribute('data-sort-id', 'hero');
     await expect(preview.locator('#pricing')).toContainText('99 EUR');
     await expect(preview.locator('#pricing')).toHaveAttribute('style', /--lp-content-width:820px/);
     await expect(preview.locator('.lp-hero')).toHaveAttribute('data-lp-full','');

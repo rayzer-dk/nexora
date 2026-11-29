@@ -6887,4 +6887,13 @@ return [
     'admin.landing.design.parallax' => 'Паралакс фото обкладинки',
     'admin.landing.design.lift' => 'Підйом',
     'admin.landing.design.press' => 'Натискання',
+    'admin.landing.design.button_shape' => 'Форма кнопок',
+    'admin.landing.design.button_size' => 'Розмір кнопок',
+    'admin.landing.design.default' => 'За замовчуванням',
+    'admin.landing.design.rounded' => 'Заокруглені',
+    'admin.landing.design.square' => 'Прямокутні',
+    'admin.landing.design.pill' => 'Капсула',
+    'admin.landing.design.large' => 'Великі',
+    'admin.landing.design.move_up' => 'Перемістити вгору',
+    'admin.landing.design.move_down' => 'Перемістити вниз',
 ];

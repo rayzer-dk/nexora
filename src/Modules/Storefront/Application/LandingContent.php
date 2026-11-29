@@ -30,6 +30,8 @@ final class LandingContent
         'hero_height' => ['normal', 'full'],
         'hero_effect' => ['none', 'parallax'],
         'button_effect' => ['none', 'lift', 'press'],
+        'button_shape' => ['default', 'rounded', 'square', 'pill'],
+        'button_size' => ['default', 'compact', 'large'],
         'features_layout' => ['auto', 'grid', 'bento', 'list'],
         'spacing' => ['normal', 'compact', 'airy'],
     ];

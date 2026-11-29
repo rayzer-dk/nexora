@@ -6892,4 +6892,13 @@ return [
     'admin.landing.design.parallax' => 'Cover image parallax',
     'admin.landing.design.lift' => 'Lift',
     'admin.landing.design.press' => 'Press',
+    'admin.landing.design.button_shape' => 'Button shape',
+    'admin.landing.design.button_size' => 'Button size',
+    'admin.landing.design.default' => 'Default',
+    'admin.landing.design.rounded' => 'Rounded',
+    'admin.landing.design.square' => 'Square',
+    'admin.landing.design.pill' => 'Pill',
+    'admin.landing.design.large' => 'Large',
+    'admin.landing.design.move_up' => 'Move up',
+    'admin.landing.design.move_down' => 'Move down',
 ];
