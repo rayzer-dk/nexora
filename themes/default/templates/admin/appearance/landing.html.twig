@@ -45,14 +45,14 @@
 {% for sec in content.sections %}
 <details class="admin-collapse" data-landing-section-options="{{ sec.key }}"><summary><strong>{{ ui_text('admin.landing.sec.' ~ sec.key) }}</strong></summary>
 <div class="admin-form-grid">
-{% for key, options in {background:['auto','surface','tint','plain'],spacing:['auto','compact','normal','airy'],width:['auto','narrow','wide'],align:['auto','start','center'],devices:['all','desktop','tablet','mobile','desktop_tablet','tablet_mobile','desktop_mobile']} %}
+{% for key, options in {background:['auto','surface','tint','plain'],spacing:['auto','compact','normal','airy'],width:['auto','narrow','wide'],align:['auto','start','center'],devices:['all','desktop','tablet','mobile','desktop_tablet','tablet_mobile','desktop_mobile'],animation:['none','fade','rise','scale','stagger'],speed:['normal','fast','slow']} %}
 <label><span>{{ ui_text('admin.landing.section_style.' ~ key) }}</span><select name="section_style[{{ sec.key }}][{{ key }}]">{% for option in options %}<option value="{{ option }}"{{ content.section_style[sec.key][key] == option ? ' selected' : '' }}>{{ ui_text('admin.landing.section_style.' ~ option) }}</option>{% endfor %}</select></label>
 {% endfor %}
 </div></details>
 {% endfor %}</section>
 <section class="admin-panel" data-landing-design><div class="admin-panel__header"><div><h2>{{ ui_text('admin.landing.design.title') }}</h2><p>{{ ui_text('admin.landing.design.hint') }}</p></div></div>
 <div class="admin-form-grid">
-{% for key, options in {preset: ['studio','editorial','business','classic'], hero_layout: ['auto','split','center','image','cover'], hero_height: ['normal','full'], features_layout: ['auto','grid','bento','list'], spacing: ['normal','compact','airy']} %}
+{% for key, options in {preset: ['studio','editorial','business','classic'], hero_layout: ['auto','split','center','image','cover'], hero_height: ['normal','full'], hero_effect: ['none','parallax'], button_effect: ['none','lift','press'], features_layout: ['auto','grid','bento','list'], spacing: ['normal','compact','airy']} %}
 <label><span>{{ ui_text('admin.landing.design.' ~ key) }}</span><select name="design[{{ key }}]">{% for option in options %}<option value="{{ option }}"{{ content.design[key] == option ? ' selected' : '' }}>{{ ui_text('admin.landing.design.' ~ option) }}</option>{% endfor %}</select></label>
 {% endfor %}
 <label class="admin-check"><input type="checkbox" name="design[mobile_cta]" value="1"{{ content.design.mobile_cta ? ' checked' : '' }}><span>{{ ui_text('admin.landing.design.mobile_cta') }}</span></label>

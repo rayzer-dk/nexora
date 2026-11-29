@@ -26,6 +26,7 @@
 {% endblock %}
 {% block head %}
 {% set st = landing.style %}
+{% if landing.design.button_effect != 'none' %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">@media(prefers-reduced-motion:no-preference){html[data-motion="full"] .lp-page .lp-btn{transition:transform .18s ease} {% if landing.design.button_effect == 'lift' %}@media(hover:hover){html[data-motion="full"] .lp-page .lp-btn:hover{transform:translateY(-3px)}}{% endif %}html[data-motion="full"] .lp-page .lp-btn:active{transform:scale(.97)}} </style>{% endif %}
 {# Optional layout styles are emitted only for configured options. #}
 {% if landing.section_style|filter(x => x.devices != 'all')|length %}
 <style nonce="{{ app.request.attributes.get('_csp_nonce') }}">
@@ -83,19 +84,89 @@ if(location.hash.indexOf('#form-')===0)open(location.hash.slice(1));})();
     if(!video||!control)return;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let requested=false,visible=false,manualPause=false;
-    const canAuto=()=>!reduced.matches&&navigator.connection?.saveData!==true&&document.documentElement.dataset.saveData!=='1';
+    const canAuto=()=>!reduced.matches&&navigator.connection?.saveData!==true&&document.documentElement.dataset.saveData!=='1'&&!['off','minimal'].includes(document.documentElement.dataset.motion)&&document.documentElement.dataset.motionBudget!=='low';
     const play=()=>{if(!video.src)video.src=video.dataset.src;video.play().catch(()=>{});};
     const sync=()=>{control.textContent=video.paused?control.dataset.play:control.dataset.pause;};
-    const update=()=>{if(!visible||document.hidden){video.pause();return;}if(!manualPause&&(requested||canAuto()))play();};
+    const update=()=>{if(!visible||document.hidden||(!requested&&!canAuto())){video.pause();return;}if(!manualPause)play();};
     control.hidden=false;
     control.addEventListener('click',()=>{if(video.paused){requested=true;manualPause=false;play();}else{manualPause=true;video.pause();}});
     video.addEventListener('play',sync);video.addEventListener('pause',sync);video.addEventListener('error',sync);
     if('IntersectionObserver' in window){new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;update();}).observe(video);}
     else{visible=true;update();}
     document.addEventListener('visibilitychange',update);
-    reduced.addEventListener?.('change',()=>{if(reduced.matches&&!requested)video.pause();else update();});
+    reduced.addEventListener?.('change',update);
+    new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion','data-motion-budget','data-save-data']});
 })();
 </script>
+{% if not landing_preview|default(false) and (landing.section_style|filter(x => x.animation != 'none')|length or landing.design.hero_effect == 'parallax') %}
+<script nonce="{{ app.request.attributes.get('_csp_nonce') }}">
+(function(){
+    // Progressive enhancement: all content is visible without JavaScript.
+    const root=document.documentElement;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const allowed=()=>!reduced.matches&&root.dataset.motion==='full'&&root.dataset.motionBudget!=='low'&&root.dataset.saveData!=='1'&&!document.hidden;
+    const sections=Array.from(document.querySelectorAll('[data-lp-animation]'));
+    const active=new Set();
+    const durations={fast:220,normal:360,slow:560};
+    let observer,frame=0,parallaxVisible=false;
+    const hero={{ landing.design.hero_effect == 'parallax' ? 'true' : 'false' }}?document.querySelector('[data-lp-cover]'):null;
+    const image=hero?.querySelector('.lp-cover-media img');
+    const run=(element,frames,options)=>{
+        if(typeof element.animate!=='function')return;
+        const animation=element.animate(frames,options);
+        active.add(animation);
+        animation.finished.then(()=>active.delete(animation),()=>active.delete(animation));
+    };
+    const reveal=section=>{
+        const kind=section.dataset.lpAnimation;
+        const duration=durations[section.dataset.lpSpeed]||360;
+        const targets=kind==='stagger'?Array.from(section.querySelectorAll('.lp-card,.lp-review,.lp-steps li,.lp-stats__grid > div')).slice(0,12):[];
+        const elements=targets.length?targets:[section.querySelector('.lp-wrap')||section];
+        elements.forEach((element,index)=>{
+            const start={opacity:.45};
+            if(kind==='rise'||kind==='stagger')start.transform='translateY(16px)';
+            if(kind==='scale')start.transform='scale(.98)';
+            run(element,[start,{opacity:1,transform:'none'}],{duration,delay:Math.min(index*45,240),easing:'ease-out'});
+        });
+        section.dataset.lpRevealed='1';
+    };
+    const draw=()=>{
+        frame=0;
+        if(!image||!parallaxVisible||!allowed())return;
+        const rect=hero.getBoundingClientRect();
+        const y=Math.max(-18,Math.min(18,(innerHeight/2-rect.top-rect.height/2)*.055));
+        image.style.transform='translateY('+y+'px) scale(1.1)';
+    };
+    const schedule=()=>{if(!frame&&parallaxVisible&&allowed())frame=requestAnimationFrame(draw);};
+    const reset=()=>{
+        if(allowed()){schedule();return;}
+        active.forEach(animation=>animation.cancel());
+        active.clear();
+        if(frame)cancelAnimationFrame(frame);
+        frame=0;
+        if(image)image.style.removeProperty('transform');
+    };
+    const init=()=>{
+        if(!('IntersectionObserver' in window))return;
+        observer=new IntersectionObserver(entries=>{
+            entries.forEach(entry=>{
+                if(entry.target===hero){parallaxVisible=entry.isIntersecting;if(parallaxVisible)schedule();else if(image)image.style.removeProperty('transform');}
+                if(!entry.isIntersecting||!entry.target.hasAttribute('data-lp-animation')||entry.target.dataset.lpRevealed)return;
+                if(allowed())reveal(entry.target);
+                else entry.target.dataset.lpRevealed='1';
+                if(entry.target!==hero)observer.unobserve(entry.target);
+            });
+        },{threshold:.08});
+        sections.forEach(section=>observer.observe(section));
+        if(image){observer.observe(hero);window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});}
+        reduced.addEventListener?.('change',reset);
+        document.addEventListener('visibilitychange',reset);
+        new MutationObserver(reset).observe(root,{attributes:true,attributeFilter:['data-motion','data-motion-budget','data-save-data']});
+    };
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+{% endif %}
 {% endblock %}
 {% block site_footer %}
 {% set hc = header_contacts() %}

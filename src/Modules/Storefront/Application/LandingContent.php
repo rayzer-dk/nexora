@@ -28,6 +28,8 @@ final class LandingContent
         'preset' => ['studio', 'editorial', 'business', 'classic'],
         'hero_layout' => ['auto', 'split', 'center', 'image', 'cover'],
         'hero_height' => ['normal', 'full'],
+        'hero_effect' => ['none', 'parallax'],
+        'button_effect' => ['none', 'lift', 'press'],
         'features_layout' => ['auto', 'grid', 'bento', 'list'],
         'spacing' => ['normal', 'compact', 'airy'],
     ];
@@ -37,6 +39,8 @@ final class LandingContent
         'width' => ['auto', 'narrow', 'wide'],
         'align' => ['auto', 'start', 'center'],
         'devices' => ['all', 'desktop', 'tablet', 'mobile', 'desktop_tablet', 'tablet_mobile', 'desktop_mobile'],
+        'animation' => ['none', 'fade', 'rise', 'scale', 'stagger'],
+        'speed' => ['normal', 'fast', 'slow'],
     ];
     public const STYLE_KEYS = ['accent', 'bg', 'text', 'tint', 'hero_bg'];
     /** The request forms of the page: "main" sits in the contact section, the others open as a window from any link to #form-callback, #form-quote or #form-consult. */
