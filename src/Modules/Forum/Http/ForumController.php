@@ -461,6 +461,7 @@ final class ForumController extends AbstractController
             'page_title' => (string) $member['nickname'],
             'store_name' => $context->storeName,
             'member' => $member,
+            'can_give_karma' => $viewer instanceof CustomerUser && $viewer->id() !== $id && $this->accessPolicy->canParticipate($context->storeId, $viewer->id()) && !$this->engagement->hasGivenKarma($context->storeId, $viewer->id(), $id),
             'can_message' => $viewer instanceof CustomerUser && $viewer->id() !== $id && (int)($member['allow_private_messages'] ?? 0) === 1 && $this->accessPolicy->canParticipate($context->storeId, $viewer->id()) && $this->experience->allowed($context->storeId,$viewer->id(),'message'),
             'activity' => $this->community->memberRecentActivity($context->storeId, $id),
             'seo_head' => [
@@ -468,6 +469,21 @@ final class ForumController extends AbstractController
                 'robots' => 'noindex,follow',
             ],
         ]);
+    }
+
+    #[Route('/forum/member/{id}/karma', name: 'storefront_forum_member_karma', methods: ['POST'], requirements: ['id' => '\\d+'], priority: 295)]
+    public function giveKarma(Request $request, int $id): Response
+    {
+        $context = $this->contexts->resolve($request);
+        $user = $this->requireForumParticipant($context->storeId);
+        if (!$this->isCsrfTokenValid('forum_karma_' . $id, (string) $request->request->get('_csrf_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if ($this->profiles->publicProfile($context->storeId, $id) === null) {
+            throw $this->createNotFoundException();
+        }
+        $this->engagement->giveKarma($context->storeId, $user->id(), $id);
+        return $this->redirectToRoute('storefront_forum_member', ['id'=>$id], 303);
     }
 
     #[Route('/forum/following', name: 'storefront_forum_following', methods: ['GET'], priority: 295)]
