@@ -42,22 +42,7 @@
 </style>
 {% endif %}
 {% if landing.design.hero_height == 'full' or landing.design.hero_layout == 'cover' %}
-<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">
-[data-lp-full]{min-height:calc(100svh - 64px);display:grid;align-items:center}
-[data-lp-cover]{position:relative;isolation:isolate;display:grid;align-items:center;background:#17202b!important;color:#fff;min-height:clamp(420px,65svh,760px)}
-[data-lp-cover][data-lp-full]{min-height:calc(100svh - 64px)}
-.lp-cover-media,.lp-cover-media img,.lp-cover-media video,.lp-cover-media::after{position:absolute;inset:0;width:100%;height:100%}
-.lp-cover-media{z-index:-1;overflow:hidden;pointer-events:none}
-.lp-cover-media video:not([src]){visibility:hidden}
-.lp-cover-media :is(img,video){object-fit:cover}
-.lp-cover-media::after{content:"";background:rgb(0 0 0 / .64)}
-[data-lp-cover] :is(h1,.lp-lead,.lp-note,.lp-pill,.lp-btn--ghost){color:#fff}
-[data-lp-cover] .lp-pill{background:rgb(0 0 0 / .35)}
-[data-lp-cover] .lp-btn--ghost{border-color:#fff}
-[data-lp-cover] .lp-video-control{position:absolute;inset-inline-end:16px;bottom:16px;z-index:1;background:#17202b;min-height:44px}
-[data-lp-cover]:has(.lp-video-control:not([hidden])){padding-bottom:80px}
-.lp-video-control[hidden]{display:none}
-</style>
+<link rel="stylesheet" href="{{ vite_asset('assets/storefront/landing-cover.css', '/assets/landing-cover.css') }}">
 {% endif %}
 {% if st.accent or st.bg or st.text or st.tint or st.hero_bg %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">:root{ {%- if st.accent %}--mc-color-primary-base:{{ st.accent }};--mc-color-primary:{{ st.accent }};--mc-color-primary-fill:{{ st.accent }};--mc-color-primary-fill-hover:color-mix(in srgb,{{ st.accent }} 82%,#000);--mc-color-primary-contrast:{{ contrast_color(st.accent) }};{% endif %}{% if st.bg %}--mc-color-background:{{ st.bg }};{% endif %}{% if st.text %}--mc-color-text:{{ st.text }};{% endif %}{% if st.tint %}--mc-color-surface-subtle:{{ st.tint }};{% endif %}{% if st.hero_bg %}--lp-hero-bg:{{ st.hero_bg }};{% endif %}{{ ' }' }}</style>{% endif %}
 {% endblock %}

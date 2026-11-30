@@ -40,6 +40,7 @@ export default defineConfig({
         forumCommunityCss: 'assets/storefront/forum-community.css',
         forumConceptsCss: 'assets/storefront/forum-concepts.css',
         landingCss: 'assets/storefront/landing.css',
+        landingCoverCss: 'assets/storefront/landing-cover.css',
         productPageCss: 'assets/storefront/pages/product.css',
         cartPageCss: 'assets/storefront/pages/cart.css',
         homePageCss: 'assets/storefront/pages/home.css',

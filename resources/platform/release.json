@@ -360,7 +360,7 @@
     "store-scoped-media-library"
   ],
   "database": {
-    "schema": "91",
+    "schema": "92",
     "preferred": [
       "mysql-8.4-lts",
       "mariadb-11.4-lts"
@@ -372,7 +372,7 @@
       "mariadb-10.11-lts"
     ]
   },
-  "schema_version": 91,
+  "schema_version": 92,
   "license": "MIT",
   "features": [
     "review-photo-uploads",

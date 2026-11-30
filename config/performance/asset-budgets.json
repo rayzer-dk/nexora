@@ -11,6 +11,7 @@
   "forum_community_css": {"max_brotli_bytes": 1800},
   "forum_concepts_css": {"max_brotli_bytes": 1200},
   "page_css_landing": {"max_brotli_bytes": 3400},
+  "page_css_landing_cover": {"max_brotli_bytes": 1000},
   "admin_core_css": {"max_brotli_bytes": 26300},
   "admin_feature_css": {"max_brotli_bytes": 3500},
   "admin_landing_css": {"max_brotli_bytes": 1800},
