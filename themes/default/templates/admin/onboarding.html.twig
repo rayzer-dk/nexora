@@ -23,7 +23,7 @@
   </div>
 </section>
 <ol class="onboarding__steps">
-{% for s in steps %}<li class="onboarding__step{{ s.done ? ' is-done' : '' }}" data-step="{{ s.key }}" data-done="{{ s.done ? '1' : '0' }}"><span class="onboarding__icon">{{ ui_icon(s.done ? 'check' : s.icon, 18) }}</span><div><h2>{{ ui_text('admin.onboarding.step.' ~ s.key) }}</h2><p>{{ ui_text('admin.onboarding.step.' ~ s.key ~ '_hint') }}</p></div><a class="admin-button{{ s.done ? '' : ' is-primary' }}" href="{{ path('admin_onboarding', {step:s.key}) }}"{{ s.key == active.key ? ' aria-current="step"'|raw : '' }}>{{ s.done ? ui_text('admin.onboarding.review') : ui_text('admin.onboarding.open') }}{{ ui_icon('arrow-right', 16) }}</a></li>{% endfor %}
+{% for s in steps %}<li class="onboarding__step{{ s.done ? ' is-done' : '' }}" data-step="{{ s.key }}" data-done="{{ s.done ? '1' : '0' }}"><span class="onboarding__icon">{{ ui_icon(s.done ? 'check' : s.icon, 18) }}</span><div><h2>{{ ui_text('admin.onboarding.step.' ~ s.key) }}</h2><p>{{ ui_text('admin.onboarding.step.' ~ s.key ~ '_hint') }}</p></div><a class="admin-button{{ s.done ? '' : ' is-primary' }}" href="{{ path('admin_onboarding', {step:s.key}) }}"{% if s.key == active.key %} aria-current="step"{% endif %}>{{ s.done ? ui_text('admin.onboarding.review') : ui_text('admin.onboarding.open') }}{{ ui_icon('arrow-right', 16) }}</a></li>{% endfor %}
 </ol>
 </section>
 {{ shell.end() }}

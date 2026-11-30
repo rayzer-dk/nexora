@@ -36,6 +36,7 @@ final readonly class CatalogTranslationImportService
         $now=(new \DateTimeImmutable('now',new \DateTimeZone('UTC')))->format('Y-m-d H:i:s.u');
         $row=[
             'name'=>$name,
+            'is_fallback'=>0,
             'short_description'=>$this->plain($data['short_description'] ?? null, 2000),
             'description'=>$this->rich($data['description'] ?? null),
             'meta_title'=>$this->plain($data['meta_title'] ?? null, 255),
@@ -43,7 +44,11 @@ final readonly class CatalogTranslationImportService
             'updated_at'=>$now,
         ];
         $exists=(int)$this->db->fetchOne('SELECT COUNT(*) FROM mc_product_translation WHERE product_id=? AND store_id=? AND locale=?',[(int)$product['id'],$storeId,$locale]);
-        if($exists===1){$this->db->update('mc_product_translation',$row,['product_id'=>(int)$product['id'],'store_id'=>$storeId,'locale'=>$locale]);}
+        if($exists===1){
+            foreach (['short_description','description','meta_title','meta_description'] as $field) {
+                if (!isset($data[$field]) || trim((string)$data[$field]) === '') unset($row[$field]);
+            }
+            $this->db->update('mc_product_translation',$row,['product_id'=>(int)$product['id'],'store_id'=>$storeId,'locale'=>$locale]);}
         else{$this->db->insert('mc_product_translation',['product_id'=>(int)$product['id'],'store_id'=>$storeId,'locale'=>$locale,'slug'=>null,'created_at'=>$now,...$row]);}
         $publicId=Uuid::fromBinary((string)$product['public_id'])->toRfc4122();
         $route=$this->seo->ensureForCreatedEntity($storeId,$locale,SeoEntityType::Product,$publicId,$name);

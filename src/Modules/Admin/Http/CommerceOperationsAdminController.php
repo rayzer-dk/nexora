@@ -34,6 +34,7 @@ final class CommerceOperationsAdminController extends AbstractController
         private readonly ProductBulkActionService $bulk,
         private readonly CatalogCsvService $csv,
         private readonly UniversalCatalogImportService $universalImport,
+        private readonly \Commerce\Modules\ImportExport\Application\RemoteCatalogDownload $remoteCatalog,
         private readonly \Commerce\Modules\ImportExport\Application\CatalogImportQueue $catalogImportQueue,
         private readonly NotificationOutbox $notifications,
         private readonly NewsletterCampaignService $campaigns,
@@ -254,7 +255,20 @@ final class CommerceOperationsAdminController extends AbstractController
                     $this->catalogImportQueue->change((string)$request->request->get('token'), $context->storeId, $action);
                     return $this->redirectToRoute('admin_commerce_import_wizard');
                 }
-                if($action==='inspect'){
+                if ($action === 'inspect_url') {
+                    $format = (string)$request->request->get('remote_format', 'xml');
+                    if (!in_array($format, ['csv','xlsx','xml','yml','json'], true)) throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.format'));
+                    $temporary = tempnam(sys_get_temp_dir(), 'nx-remote-');
+                    if ($temporary === false) throw new \RuntimeException('Cannot create temporary file');
+                    try {
+                        $this->remoteCatalog->download((string)$request->request->get('remote_url'), $temporary);
+                        $inspection = $this->universalImport->stage($temporary, 'remote-catalog.' . $format, $context->storeId);
+                    } finally {
+                        @unlink($temporary);
+                    }
+                    $profileId = $request->request->getInt('profile_id');
+                    if ($profileId > 0) $inspection['suggestions'] = array_replace($inspection['suggestions'], $this->universalImport->profileMapping($context->storeId,$profileId));
+                } elseif($action==='inspect'){
                     $file=$request->files->get('import_file');if(!$file instanceof UploadedFile||!$file->isValid())throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.choose_file'));
                     $inspection=$this->universalImport->stage($file->getPathname(),$file->getClientOriginalName(),$context->storeId);$profileId=(int)$request->request->get('profile_id',0);if($profileId>0){$saved=$this->universalImport->profileMapping($context->storeId,$profileId);if($saved!==[])$inspection['suggestions']=array_replace($inspection['suggestions'],$saved);}
                 }else{
