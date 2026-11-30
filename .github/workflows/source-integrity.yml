@@ -3,7 +3,7 @@ name: Source integrity (UTF-8, safe Unicode)
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, release/4.0.24]
   workflow_dispatch:
 
 permissions:
