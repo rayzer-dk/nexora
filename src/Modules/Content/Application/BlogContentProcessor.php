@@ -57,7 +57,24 @@ final class BlogContentProcessor
 
         $xpath = new DOMXPath($dom);
         $toc = [];
-        $used = [];
+        $used = ['__root' => true];
+        $reserved = [];
+        // Explicit anchors elsewhere in the document must not be shadowed by generated heading IDs.
+        foreach ($xpath->query('//*[@id and not(self::h2 or self::h3)]') ?: [] as $element) {
+            if ($element instanceof DOMElement) {
+                $used[$element->getAttribute('id')] = true;
+            }
+        }
+        foreach ($xpath->query('//h2[@id]|//h3[@id]') ?: [] as $element) {
+            if ($element instanceof DOMElement) {
+                $id = $element->getAttribute('id');
+                if (preg_match('/^[\p{L}\p{N}][\p{L}\p{N}_-]{0,79}$/uD', $id) === 1) {
+                    if (!isset($used[$id]) && !isset($reserved[$id])) {
+                        $reserved[$id] = $element;
+                    }
+                }
+            }
+        }
         foreach ($xpath->query('//h2|//h3') ?: [] as $heading) {
             if (!$heading instanceof DOMElement) {
                 continue;
@@ -66,10 +83,15 @@ final class BlogContentProcessor
             if ($text === '') {
                 continue;
             }
-            $base = self::anchor($text);
-            $id = $base;
-            for ($i = 2; isset($used[$id]); ++$i) {
-                $id = $base . '-' . $i;
+            $explicit = $heading->getAttribute('id');
+            if (isset($reserved[$explicit]) && $reserved[$explicit]->isSameNode($heading)) {
+                $id = $explicit;
+            } else {
+                $base = self::anchor($text);
+                $id = $base;
+                for ($i = 2; isset($used[$id]) || isset($reserved[$id]); ++$i) {
+                    $id = $base . '-' . $i;
+                }
             }
             $used[$id] = true;
             $heading->setAttribute('id', $id);

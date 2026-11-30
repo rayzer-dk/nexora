@@ -16,6 +16,7 @@ final readonly class CatalogMaintenanceService
         private ProductEditQueryInterface $query,
         private ProductWriter $products,
         private ProductVariantService $variants,
+        private CatalogTranslationService $translations,
     ) {
     }
 
@@ -56,6 +57,17 @@ final readonly class CatalogMaintenanceService
         ));
 
         try {
+            // Copy only genuine translations of this store. The writer has already seeded
+            // fallback languages; saveProduct creates separate unique SEO routes.
+            foreach ($this->translations->productTexts($storeId, $sourceProductId) as $language => $texts) {
+                if (trim((string) ($texts['name'] ?? '')) === '') {
+                    continue;
+                }
+                if ($language === $locale) {
+                    $texts['name'] = trim((string) $source['name']) . \Commerce\Core\I18n\CanonicalUiText::get('php.modules.catalog.application.catalogmaintenanceservice.kopiia');
+                }
+                $this->translations->saveProduct($storeId, (int) $created['id'], $language, $texts);
+            }
             $variantMap = [(int) $source['variant_id'] => (int) $created['variant_id']];
             foreach ($sourceVariants as $variant) {
                 $sourceVariantId = (int) $variant['id'];

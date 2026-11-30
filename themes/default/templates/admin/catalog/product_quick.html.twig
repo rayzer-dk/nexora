@@ -26,7 +26,10 @@
 {% endfor %}
 <label><span>{{ ui_text('admin.catalog.product_form.tsina') }} {{ currency }}</span><input type="text" inputmode="decimal" name="price" value="{{ draft.price|default('') }}" placeholder="0.00" required></label>
 <label><span>{{ ui_text('admin.catalog.product_form.zalyshok') }}</span><input type="text" inputmode="decimal" name="stock_quantity" value="{{ draft.stock_quantity|default('1') }}" required></label>
-<label class="admin-form-wide"><span>{{ ui_text('admin.catalog.product_form.katehorii') }}</span><select name="category_ids[]"><option value="">-</option>{% for c in categories %}<option value="{{ c.id }}"{{ c.id in draft.category_ids|default([]) ? ' selected' : '' }}>{{ c.name }}</option>{% endfor %}</select></label>
+{% import '@storefront/admin/_multiselect.html.twig' as ms %}
+{% set category_options = [] %}{% for category in categories %}{% set category_options = category_options|merge([{value: category.id, label: category.name}]) %}{% endfor %}
+<div class="admin-form-wide">{{ ms.field('category_ids', ui_text('admin.catalog.product_form.katehorii_pick'), category_options, draft.category_ids|default([]), true, ui_text('admin.catalog.product_form.katehorii_none')) }}</div>
+<label class="admin-form-wide admin-primary-category" data-primary-category><span>{{ ui_text('admin.catalog.product_form.primary_category') }}</span><select name="primary_category_id" data-primary-category-select>{% for option in category_options %}<option value="{{ option.value }}"{{ draft.primary_category_id|default(0) == option.value ? ' selected' : '' }}>{{ option.label }}</option>{% endfor %}</select><small>{{ ui_text('admin.catalog.product_form.primary_category_hint') }}</small></label>
 <div class="admin-form-actions admin-form-wide"><button class="admin-button is-primary" type="submit">{{ ui_icon('check', 16) }} {{ ui_text('admin.quick_add.save') }}</button></div>
 </form>
 {{ shell.end() }}

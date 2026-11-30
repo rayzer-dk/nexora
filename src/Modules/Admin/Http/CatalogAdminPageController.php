@@ -222,7 +222,7 @@ final class CatalogAdminPageController extends AbstractController
     {
         $context = $this->context->resolve($request);
 
-        return $this->render('@storefront/admin/catalog/product_quick.html.twig', ['categories' => $this->query->categories($context->storeId, $context->locale, 1, 100, '')['items'], 'currency' => $context->currency]);
+        return $this->render('@storefront/admin/catalog/product_quick.html.twig', ['categories' => $this->query->categoryChoices($context->storeId, $context->locale), 'currency' => $context->currency]);
     }
 
     /**
@@ -296,11 +296,11 @@ final class CatalogAdminPageController extends AbstractController
                 }
             }
         }
-        $categories = $this->query->categories($context->storeId, $context->locale, 1, 100, '')['items'];
+        $categories = $this->query->categoryChoices($context->storeId, $context->locale);
         if ($request->isMethod('POST') && $request->request->getBoolean('quick_add')) {
             return $this->render('@storefront/admin/catalog/product_quick.html.twig', [
                 'categories' => $categories, 'currency' => $context->currency,
-                'draft' => array_intersect_key($request->request->all(), array_flip(['name','price','stock_quantity','category_ids','short_description','description'])),
+                'draft' => array_intersect_key($request->request->all(), array_flip(['name','price','stock_quantity','category_ids','primary_category_id','short_description','description'])),
                 'tr_texts' => $request->request->all('tr'),
             ]);
         }
@@ -495,7 +495,7 @@ final class CatalogAdminPageController extends AbstractController
         if ($product['stock_quantity'] === null) {
             $product['stock_quantity'] = '0.000000';
         }
-        $categories = $this->query->categories($context->storeId, $context->locale, 1, 100, '')['items'];
+        $categories = $this->query->categoryChoices($context->storeId, $context->locale);
         $brands = $this->query->brands($context->storeId);
         return $this->render('@storefront/admin/catalog/product_form.html.twig', [
             'extras' => $this->extras->forAdmin((int) $product['id'], (int) $product['variant_id'], $context->storeId, $context->marketId),

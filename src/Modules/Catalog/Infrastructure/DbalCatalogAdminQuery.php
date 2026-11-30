@@ -294,6 +294,15 @@ final readonly class DbalCatalogAdminQuery implements ProductEditQueryInterface
         return $row;
     }
 
+    /** @return list<array<string,mixed>> */
+    public function categoryChoices(int $storeId, string $locale): array
+    {
+        return $this->connection->fetchAllAssociative(
+            'SELECT c.id, c.parent_id, ct.name FROM mc_category c JOIN mc_store_category sc ON sc.category_id=c.id JOIN mc_category_translation ct ON ct.category_id=c.id AND ct.store_id=sc.store_id WHERE sc.store_id=? AND ct.locale=? ORDER BY c.sort_order,c.id',
+            [$storeId, $locale],
+        );
+    }
+
     /** @return array{items:list<array<string,mixed>>,total:int,page:int,limit:int} */
     public function categories(int $storeId, string $locale, int $page = 1, int $limit = 25, string $search = '', bool $withCounts = false): array
     {

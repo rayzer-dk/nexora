@@ -239,7 +239,7 @@ final readonly class DbalBlogQuery implements LatestArticlesInterface
             'id' => (int) $row['id'],
             'public_id' => $publicId,
             'body_html' => $processed['html'],
-            'toc' => count($processed['toc']) >= 3 ? $processed['toc'] : [],
+            'toc' => count($processed['toc']) >= 2 ? $processed['toc'] : [],
             'meta_title' => (string) ($row['meta_title'] ?: $row['title']),
             'meta_description' => (string) ($row['meta_description'] ?: $card['excerpt']),
             'published_at' => (string) $row['published_at'],

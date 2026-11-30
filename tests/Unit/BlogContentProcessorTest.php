@@ -35,6 +35,14 @@ final class BlogContentProcessorTest extends TestCase
         self::assertSame(['html' => '', 'toc' => []], BlogContentProcessor::withAnchors('  '));
     }
 
+    public function testManualAnchorsArePreservedAndGeneratedIdsAvoidCollisions(): void
+    {
+        $result = BlogContentProcessor::withAnchors('<p id="details">Intro</p><h2>Specs</h2><h2 id="specs">Updated heading</h2><h3>Details</h3><h3 id="specs">Duplicate</h3><a href="#specs">Jump</a>');
+        self::assertSame(['specs-2', 'specs', 'details-2', 'duplicate'], array_column($result['toc'], 'id'));
+        self::assertStringContainsString('id="specs">Updated heading', $result['html']);
+        self::assertStringContainsString('href="#specs"', $result['html']);
+    }
+
     public function testHtmlIsPreservedWithoutWrapperOrEncodingDamage(): void
     {
         $html = '<p>Привіт, <a href="/x?a=1&amp;b=2">світ</a></p><ul><li>one</li></ul>';

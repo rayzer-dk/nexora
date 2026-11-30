@@ -107,7 +107,7 @@ final class InformationPageController extends AbstractController
         }
 
         return $this->render('@storefront/content/page.html.twig', [
-            'toc' => count($anchored['toc']) >= 3 ? $anchored['toc'] : [],
+            'toc' => count($anchored['toc']) >= 2 ? $anchored['toc'] : [],
             'related_pages' => $related,
             'page_title' => (string) ($page['title'] ?: $definition->title),
             'store_name' => $context->storeName,
