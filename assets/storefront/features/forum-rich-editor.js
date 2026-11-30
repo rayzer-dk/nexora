@@ -11,17 +11,18 @@ export async function toggleRichEditor(bar, textarea, button) {
     textarea.focus();
     return;
   }
+  const original = textarea.value;
   const body = new URLSearchParams({_csrf_token:button.dataset.previewToken || '',body:textarea.value});
   const response = await fetch(button.dataset.previewUrl, {method:'POST',body,credentials:'same-origin',headers:{'Accept':'application/json'}});
   if (!response.ok) throw new Error('Forum preview unavailable');
   const result = await response.json();
   if (typeof result.html !== 'string') throw new Error('Invalid preview');
+  if (textarea.value !== original) return;
   const host = document.createElement('div');
   host.className = 'fx-rich-editor';
   textarea.after(host);
   let syncing = false;
   const label = button.querySelector('span');
-  let editor;
   const close = () => {
     if (!states.has(textarea)) return;
     states.delete(textarea);
@@ -54,7 +55,8 @@ export async function toggleRichEditor(bar, textarea, button) {
       }
     }
   };
-  editor = new Editor({
+  let previousDocument;
+  const editor = new Editor({
     element:host,
     extensions:[StarterKit.configure({heading:false,horizontalRule:false,underline:false,link:{openOnClick:false,autolink:false}})],
     content:result.html,
@@ -65,21 +67,18 @@ export async function toggleRichEditor(bar, textarea, button) {
     onUpdate:({editor:instance})=>{
       const text = forumMarkdown(instance.getJSON());
       if (text.length > textarea.maxLength && textarea.maxLength > 0) {
-        syncing = true;
-        textarea.value = text.slice(0,textarea.maxLength);
-        textarea.dispatchEvent(new Event('input',{bubbles:true}));
-        syncing = false;
-        // Switch to the bounded text field rather than silently submitting a different document.
-        close();
-        textarea.focus();
+        // Retain the previous valid document and do not silently truncate text or marks.
+        if (previousDocument) instance.commands.setContent(previousDocument, {emitUpdate:false});
         return;
       }
       syncing = true;
       textarea.value = text;
+      previousDocument = instance.getJSON();
       textarea.dispatchEvent(new Event('input',{bubbles:true}));
       syncing = false;
     },
   });
+  previousDocument = editor.getJSON();
   states.set(textarea,{close});
   textarea.hidden = true;
   button.setAttribute('aria-pressed','true');

@@ -87,6 +87,8 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
 
   // A new topic can carry a picture and a poll (it still waits for moderation).
   await page.goto('/forum/general', { waitUntil: 'domcontentloaded' });
+  const consent = page.locator('[data-commerce-consent] button').last();
+  if (await consent.isVisible()) await consent.click();
   await page.locator('[data-forum-compose-open]').first().click();
   const topicForm = page.locator('form[action="/forum/general/topics"]');
   await expect(topicForm.locator('input[name="title"]')).toBeVisible();
@@ -96,8 +98,6 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await topicForm.locator('.fx-pollform summary').click();
   await topicForm.locator('input[name="poll_question"]').fill('Best colour?');
   await topicForm.locator('textarea[name="poll_options"]').fill('Red\nBlue');
-  const consent = page.locator('[data-commerce-consent] button').last();
-  if (await consent.isVisible()) await consent.click();
   await Promise.all([page.waitForLoadState('domcontentloaded'), topicForm.locator('button[type="submit"]').click()]);
   await expectNoServerError(page);
   await expect(page.locator('.store-notice.is-success, [data-store-toast-source]').first()).toBeAttached();
