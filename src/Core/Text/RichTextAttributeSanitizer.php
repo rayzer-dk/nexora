@@ -24,11 +24,22 @@ final class RichTextAttributeSanitizer implements AttributeSanitizerInterface
 
     public function getSupportedAttributes(): array
     {
-        return ['style', 'id', 'src', 'class', 'data-icon'];
+        return ['style', 'id', 'src', 'class', 'data-icon', 'rel', 'target'];
     }
 
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string
     {
+        if ($attribute === 'rel') {
+            if ($element !== 'a') {
+                return null;
+            }
+            $tokens = preg_split('/\s+/', strtolower(trim($value))) ?: [];
+            $safe = array_values(array_unique(array_intersect($tokens, ['nofollow', 'sponsored', 'ugc', 'noopener', 'noreferrer'])));
+            return $safe === [] ? null : implode(' ', $safe);
+        }
+        if ($attribute === 'target') {
+            return $element === 'a' && in_array($value, ['_blank', '_self'], true) ? $value : null;
+        }
         if ($attribute === 'src') {
             return $element === 'iframe' ? self::embedUrl($value) : $value;
         }

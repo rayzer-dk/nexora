@@ -29,6 +29,9 @@ ensure(ContentSchemaType::page('auto','about') === 'AboutPage', 'About defaults 
 ensure(ContentSchemaType::page('auto','contacts') === 'ContactPage', 'Contacts defaults to ContactPage');
 ensure(ContentSchemaType::page('auto','faq') === 'FAQPage', 'FAQ defaults to FAQPage');
 ensure(ContentSchemaType::page('auto','delivery') === 'WebPage', 'Shipping info is WebPage');
+ensure(ContentSchemaType::page('delivery') === 'WebPage', 'Delivery information uses WebPage');
+$serviceNode = ContentSchemaType::pageNode('Service', null, 'Repair', 'https://example.test/repair', 'uk-UA', 'Repair service');
+ensure($serviceNode['@type'] === 'WebPage' && $serviceNode['mainEntity']['@type'] === 'Service' && $serviceNode['inLanguage'] === 'uk-UA', 'Service page uses localized WebPage with Service entity');
 ensure(ContentSchemaType::page('none','about') === null, 'No per-page schema');
 ensure(ContentSchemaType::article('auto') === 'BlogPosting', 'BlogPosting default');
 ensure(ContentSchemaType::article('NewsArticle') === 'NewsArticle', 'NewsArticle override');

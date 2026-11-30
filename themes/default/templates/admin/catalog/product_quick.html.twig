@@ -1,16 +1,32 @@
 {% import '@storefront/admin/catalog/_shell.html.twig' as shell %}{{ shell.start(ui_text('admin.quick_add.title'),'products') }}
 <header class="admin-page-header"><div><h1>{{ ui_text('admin.quick_add.title') }}</h1><p>{{ ui_text('admin.quick_add.intro') }}</p></div><a class="admin-button" href="{{ path('admin_catalog_product_new') }}">{{ ui_icon('list', 16) }} {{ ui_text('admin.quick_add.more') }}</a></header>
 {% for type in ['success','warning','error'] %}{% for message in app.flashes(type) %}<div class="admin-notice is-{{ type }}" data-toast-source>{{ message }}</div>{% endfor %}{% endfor %}
-<form class="admin-panel admin-form-grid" method="post" enctype="multipart/form-data" action="{{ path('admin_catalog_product_new') }}" data-quick-add-form>
+<form class="admin-panel admin-form-grid" method="post" enctype="multipart/form-data" action="{{ path('admin_catalog_product_new') }}" data-quick-add-form data-lang-scope data-dirty-guard>
 <input type="hidden" name="_token" value="{{ csrf_token('admin_product_create') }}">
-<label class="admin-form-wide"><span>{{ ui_text('admin.quick_add.photo') }}</span><input type="file" name="images[]" accept="image/jpeg,image/png,image/webp,image/avif" data-ai-photo-source></label>
+<input type="hidden" name="quick_add" value="1">
+{% set current_locale = admin_context_switcher().current.locale %}
+{% set locales = admin_context_switcher().locales %}
+{% set draft = draft|default({}) %}
+{% set tr_data = tr_texts|default({}) %}
+<label class="admin-form-wide"><span>{{ ui_text('admin.quick_add.photo') }}</span><input type="file" name="images[]" accept="image/jpeg,image/png,image/webp,image/avif" multiple data-ai-photo-source></label>
 {% include '@storefront/admin/catalog/_ai_photo.html.twig' with {quick: true} %}
-<label class="admin-form-wide"><span>{{ ui_text('admin.catalog.product_form.nazva') }}</span><input type="text" name="name" maxlength="190" required autofocus></label>
-<label><span>{{ ui_text('admin.catalog.product_form.tsina') }} {{ currency }}</span><input type="text" inputmode="decimal" name="price" value="" placeholder="0.00" required></label>
-<label><span>{{ ui_text('admin.catalog.product_form.zalyshok') }}</span><input type="text" inputmode="decimal" name="stock_quantity" value="1" required></label>
-<label class="admin-form-wide"><span>{{ ui_text('admin.catalog.product_form.katehorii') }}</span><select name="category_ids[]"><option value="">-</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
-<label class="admin-form-wide"><span>{{ ui_text('admin.catalog.product_form.korotkyi_opys') }}</span><textarea name="short_description" rows="2" maxlength="500"></textarea></label>
-<label class="admin-form-wide"><span>{{ ui_text('admin.catalog.product_form.opys') }}</span><textarea name="description" rows="6"></textarea></label>
+{% if locales|length > 1 %}
+{% import '@storefront/admin/_lang_tabs.html.twig' as langs %}
+<div class="admin-form-wide">{{ langs.form_bar(store_lang_tabs({}), current_locale, ui_text('admin.lang_tabs.form_hint')) }}</div>
+{% endif %}
+{% for l in locales %}
+{% set main = l.locale_code == current_locale %}
+{% set tx = main ? draft : tr_data[l.locale_code]|default({}) %}
+{% set prefix = main ? '' : 'tr[' ~ l.locale_code ~ '][' %}
+{% set suffix = main ? '' : ']' %}
+<label class="admin-form-wide" data-lang-panel="lang-{{ l.locale_code }}" data-lang-required="{{ prefix }}name{{ suffix }}"{% if not main %} hidden{% endif %}>
+<span>{{ ui_text('admin.catalog.product_form.nazva') }}</span><input type="text" name="{{ prefix }}name{{ suffix }}" data-lang-field="name" maxlength="190" value="{{ tx.name|default('') }}" lang="{{ l.locale_code }}"{% if main %} required autofocus{% endif %}></label>
+<label class="admin-form-wide" data-lang-panel="lang-{{ l.locale_code }}"{% if not main %} hidden{% endif %}><span>{{ ui_text('admin.catalog.product_form.korotkyi_opys') }}</span><textarea name="{{ prefix }}short_description{{ suffix }}" data-lang-field="short_description" rows="2" maxlength="500" lang="{{ l.locale_code }}">{{ tx.short_description|default('') }}</textarea></label>
+<label class="admin-form-wide" data-lang-panel="lang-{{ l.locale_code }}" data-lang-required="{{ prefix }}description{{ suffix }}"{% if not main %} hidden{% endif %}><span>{{ ui_text('admin.catalog.product_form.opys') }}</span><textarea name="{{ prefix }}description{{ suffix }}" data-lang-field="description" rows="6" data-rich-editor lang="{{ l.locale_code }}">{{ tx.description|default('') }}</textarea></label>
+{% endfor %}
+<label><span>{{ ui_text('admin.catalog.product_form.tsina') }} {{ currency }}</span><input type="text" inputmode="decimal" name="price" value="{{ draft.price|default('') }}" placeholder="0.00" required></label>
+<label><span>{{ ui_text('admin.catalog.product_form.zalyshok') }}</span><input type="text" inputmode="decimal" name="stock_quantity" value="{{ draft.stock_quantity|default('1') }}" required></label>
+<label class="admin-form-wide"><span>{{ ui_text('admin.catalog.product_form.katehorii') }}</span><select name="category_ids[]"><option value="">-</option>{% for c in categories %}<option value="{{ c.id }}"{{ c.id in draft.category_ids|default([]) ? ' selected' : '' }}>{{ c.name }}</option>{% endfor %}</select></label>
 <div class="admin-form-actions admin-form-wide"><button class="admin-button is-primary" type="submit">{{ ui_icon('check', 16) }} {{ ui_text('admin.quick_add.save') }}</button></div>
 </form>
 {{ shell.end() }}

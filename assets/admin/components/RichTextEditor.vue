@@ -136,9 +136,10 @@ const openLink = async () => {
   linkDialog.hasLink = editor.isActive('link');
   linkDialog.url = attrs.href ?? '';
   linkDialog.blank = attrs.target === '_blank';
-  linkDialog.nofollow = (attrs.rel ?? '').includes('nofollow');
-  linkDialog.sponsored = (attrs.rel ?? '').includes('sponsored');
-  linkDialog.ugc = (attrs.rel ?? '').includes('ugc');
+  const tokens = (attrs.rel ?? '').toLowerCase().split(/\s+/);
+  linkDialog.nofollow = tokens.includes('nofollow');
+  linkDialog.sponsored = tokens.includes('sponsored');
+  linkDialog.ugc = tokens.includes('ugc');
   linkDialog.hasSelection = from !== to || linkDialog.hasLink;
   linkDialog.text = linkDialog.hasLink ? '' : editor.state.doc.textBetween(from, to, ' ');
   linkDialog.open = true;
@@ -455,6 +456,7 @@ const words = (): number => {
         <label><span>{{ tr('link_url') }}</span><input ref="linkUrlInput" v-model="linkDialog.url" type="text" inputmode="url" placeholder="https://" autocomplete="off"></label>
         <label v-if="!linkDialog.hasSelection"><span>{{ tr('link_text') }}</span><input v-model="linkDialog.text" type="text" autocomplete="off"></label>
         <label class="rich-editor__check"><input v-model="linkDialog.blank" type="checkbox"><span>{{ tr('link_blank') }}</span></label>
+        <p class="admin-help">{{ tr('link_rel_help') }}</p>
         <label class="rich-editor__check"><input v-model="linkDialog.nofollow" type="checkbox"><span>{{ tr('link_nofollow') }}</span></label>
         <label class="rich-editor__check"><input v-model="linkDialog.sponsored" type="checkbox"><span>{{ tr('link_sponsored') }}</span></label>
         <label class="rich-editor__check"><input v-model="linkDialog.ugc" type="checkbox"><span>{{ tr('link_ugc') }}</span></label>

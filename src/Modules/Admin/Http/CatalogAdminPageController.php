@@ -297,6 +297,13 @@ final class CatalogAdminPageController extends AbstractController
             }
         }
         $categories = $this->query->categories($context->storeId, $context->locale, 1, 100, '')['items'];
+        if ($request->isMethod('POST') && $request->request->getBoolean('quick_add')) {
+            return $this->render('@storefront/admin/catalog/product_quick.html.twig', [
+                'categories' => $categories, 'currency' => $context->currency,
+                'draft' => array_intersect_key($request->request->all(), array_flip(['name','price','stock_quantity','category_ids','short_description','description'])),
+                'tr_texts' => $request->request->all('tr'),
+            ]);
+        }
         $brands = $this->query->brands($context->storeId);
         return $this->render('@storefront/admin/catalog/product_form.html.twig', ['categories' => $categories, 'brands' => $brands, 'product' => null, 'images' => [], 'videos' => [], 'media_items' => [], 'media_folders' => $this->mediaFolderChoices($context->storeId), 'upload_folder' => $this->uploadFolder($request, $context->storeId), 'currency' => $context->currency, 'csrf_id' => 'admin_product_create', 'sku_template' => $this->skus->template()]);
     }

@@ -16,6 +16,7 @@ final class RichTextAttributeSanitizerTest extends TestCase
         $config = (new HtmlSanitizerConfig())->allowSafeElements()->allowRelativeLinks()->allowRelativeMedias()
             ->allowElement('iframe', ['src', 'title', 'allowfullscreen', 'loading', 'class'])
             ->allowAttribute('style', ['span', 'p'])->allowAttribute('id', ['h2', 'p'])->allowAttribute('class', ['iframe'])
+            ->allowAttribute('rel', ['a'])->allowAttribute('target', ['a'])
             ->withAttributeSanitizer(new RichTextAttributeSanitizer());
 
         return new HtmlSanitizer($config);
@@ -28,6 +29,17 @@ final class RichTextAttributeSanitizerTest extends TestCase
         self::assertStringContainsString('font-size: 20px', $out);
         self::assertStringNotContainsString('url(', $out);
         self::assertStringNotContainsString('position', $out);
+    }
+
+    public function testLinkSeoAttributesSurviveSanitization(): void
+    {
+        $out = $this->sanitizer()->sanitize('<a href="/catalog" rel="nofollow sponsored ugc unknown" target="_blank">link</a>');
+        self::assertStringContainsString('nofollow', $out);
+        self::assertStringContainsString('sponsored', $out);
+        self::assertStringContainsString('ugc', $out);
+        self::assertStringNotContainsString('unknown', $out);
+        self::assertStringContainsString('target="_blank"', $out);
+        self::assertStringNotContainsString('javascript:', $this->sanitizer()->sanitize('<a href="javascript:alert(1)" rel="nofollow">bad</a>'));
     }
 
     public function testAnchorsAndVideoEmbeds(): void

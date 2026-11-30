@@ -9,7 +9,7 @@ use InvalidArgumentException;
 /** Explicit content-type selection is limited to information pages and articles. */
 final class ContentSchemaType
 {
-    public const PAGE = ['auto', 'WebPage', 'AboutPage', 'ContactPage', 'FAQPage', 'CollectionPage', 'Article', 'none'];
+    public const PAGE = ['auto', 'WebPage', 'AboutPage', 'ContactPage', 'FAQPage', 'CollectionPage', 'Article', 'Service', 'delivery', 'none'];
     public const ARTICLE = ['auto', 'BlogPosting', 'Article', 'NewsArticle', 'none'];
 
     public static function validate(string $value, bool $article = false): string
@@ -26,7 +26,8 @@ final class ContentSchemaType
             return null;
         }
         if ($selection !== 'auto') {
-            return self::validate($selection);
+            self::validate($selection);
+            return in_array($selection, ['Service', 'delivery'], true) ? 'WebPage' : $selection;
         }
         return match ($systemKey) {
             'about' => 'AboutPage',
@@ -60,6 +61,12 @@ final class ContentSchemaType
         }
         if (in_array($type, ['AboutPage', 'ContactPage'], true) && $publisherId !== '') {
             $node['about'] = ['@id' => $publisherId];
+        }
+        if ($selection === 'Service') {
+            $node['mainEntity'] = ['@type' => 'Service', '@id' => $url . '#service', 'name' => $title, 'url' => $url];
+            if ($description !== '') {
+                $node['mainEntity']['description'] = $description;
+            }
         }
         if ($type === 'Article') {
             $node['headline'] = $title;
