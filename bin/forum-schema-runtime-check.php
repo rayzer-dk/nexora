@@ -21,6 +21,7 @@ $pdo = new PDO($dsn, urldecode((string) ($parts['user'] ?? '')), urldecode((stri
 
 $requiredTables = [
     'mc_forum_board',
+    'mc_forum_topic_tag',
     'mc_forum_topic',
     'mc_forum_post',
     'mc_forum_subscription',
@@ -38,6 +39,8 @@ $requiredTables = [
 ];
 
 $requiredColumns = [
+    'mc_forum_board' => ['appearance_color','appearance_icon'],
+    'mc_forum_topic_tag' => ['topic_id','tag'],
     'mc_forum_topic' => ['customer_id', 'views_count'],
     'mc_forum_post' => ['customer_id', 'edited_at', 'edit_count'],
     'mc_forum_subscription' => ['store_id', 'topic_id', 'customer_id', 'created_at'],
@@ -56,6 +59,7 @@ $requiredColumns = [
 ];
 
 $requiredForeignKeys = [
+    'fk_forum_tag_topic',
     'fk_forum_topic_customer',
     'fk_forum_post_customer',
     'fk_forum_subscription_store',

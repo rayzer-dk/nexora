@@ -6,6 +6,7 @@
     <header class="fx-head fx-head--topic">
         <div>
             <h1>{{ topic.title }}</h1>
+            {% if topic.tags|default('') %}<div class="fx-tag-cloud">{% for tag in topic.tags|split(',') %}<a class="fx-tag" href="{{ path('storefront_forum_index',{view:'latest',tag:tag}) }}">#{{ tag }}</a>{% endfor %}</div>{% endif %}
             <p class="fx-meta">{{ ui_text('author_named')|replace({'%name%': topic.author_name}) }} · {{ (topic.published_at|default(topic.created_at))|slice(0,16) }} · {{ topic.views_count|default(0) }} {{ ui_text('forum_views') }} · {{ topic.post_count }} {{ ui_text('forum_replies_label') }}
                 {% if topic.is_pinned %}<span class="fx-tag is-pin">{{ ui_icon('pin', 12) }}{{ ui_text('pinned') }}</span>{% endif %}
                 {% if topic.is_locked %}<span class="fx-tag">{{ ui_icon('lock', 12) }}{{ ui_text('topic_closed') }}</span>{% endif %}

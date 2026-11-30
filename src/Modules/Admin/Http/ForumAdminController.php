@@ -55,6 +55,8 @@ final class ForumAdminController extends AbstractController
             'platform_version' => PlatformVersion::VERSION,
             'queue' => $queue,
             'forum_settings' => $this->settings->all(),
+            'forum_colors' => \Commerce\Modules\Forum\Application\ForumTaxonomy::COLORS,
+            'forum_icons' => \Commerce\Modules\Forum\Application\ForumTaxonomy::ICONS,
         ]);
     }
 
@@ -74,6 +76,8 @@ final class ForumAdminController extends AbstractController
                 (string) $request->request->get('description', ''),
                 $request->request->getInt('sort_order', 0),
                 $request->request->getInt('parent_id', 0) ?: null,
+                (string) $request->request->get('appearance_color', 'default'),
+                (string) $request->request->get('appearance_icon', 'messages-square'),
             );
             $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('php.modules.admin.http.forumadmincontroller.rozdil_forumu_stvoreno'));
         } catch (Throwable $e) {
@@ -90,7 +94,7 @@ final class ForumAdminController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         try {
-            $this->forum->updateBoard($context->storeId, $id, (string) $request->request->get('name', ''), (string) $request->request->get('description', ''), $request->request->getInt('sort_order', 0), (string) $request->request->get('status', 'active'), $request->request->getInt('parent_id', 0) ?: null);
+            $this->forum->updateBoard($context->storeId, $id, (string) $request->request->get('name', ''), (string) $request->request->get('description', ''), $request->request->getInt('sort_order', 0), (string) $request->request->get('status', 'active'), $request->request->getInt('parent_id', 0) ?: null, $request->request->has('appearance_color') ? (string) $request->request->get('appearance_color') : null, $request->request->has('appearance_icon') ? (string) $request->request->get('appearance_icon') : null);
             $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('admin.forum.board.saved'));
         } catch (Throwable $e) {
             $this->addFlash('error', $this->safeMessage($e));
@@ -270,6 +274,7 @@ final class ForumAdminController extends AbstractController
         }
         try {
             $id = $this->staff->createTopic($context->storeId, $request->request->getInt('board_id'), (string) $request->request->get('author', ''), (string) $request->request->get('title', ''), (string) $request->request->get('body', ''), $request->request->getBoolean('pinned'));
+            $this->forum->setTopicTags($context->storeId, $id, (string) $request->request->get('tags', ''));
             $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('admin.forum.flash.topic_created'));
 
             return $this->redirectToRoute('admin_forum_topic_view', ['id' => $id]);
@@ -289,7 +294,23 @@ final class ForumAdminController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        return $this->render('@storefront/admin/forum/topic.html.twig', ['platform_version' => PlatformVersion::VERSION, 'moderators' => $this->staff->moderators($id)] + $data);
+        return $this->render('@storefront/admin/forum/topic.html.twig', ['platform_version' => PlatformVersion::VERSION, 'moderators' => $this->staff->moderators($id), 'topic_tags' => $this->forum->topicTags($context->storeId, $id)] + $data);
+    }
+
+    #[Route('/admin/forum/topic/{id}/tags', name: 'admin_forum_topic_tags', methods: ['POST'], requirements: ['id' => '\\d+'])]
+    public function topicTags(Request $request, int $id): Response
+    {
+        $context = $this->contexts->resolve($request);
+        if (!$this->isCsrfTokenValid('forum_tags_' . $id, (string) $request->request->get('_csrf_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        try {
+            $this->forum->setTopicTags($context->storeId, $id, (string) $request->request->get('tags', ''));
+            $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('admin.forum.taxonomy.saved'));
+        } catch (\DomainException $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+        return $this->redirectToRoute('admin_forum_topic_view', ['id' => $id]);
     }
 
     #[Route('/admin/forum/topic/{id}/reply', name: 'admin_forum_topic_reply', methods: ['POST'], requirements: ['id' => '\\d+'])]

@@ -10,6 +10,7 @@
 </header>
 {% for type in ['success','warning','error'] %}{% for message in app.flashes(type) %}<div class="admin-notice is-{{ type }}" data-toast-source>{{ message }}</div>{% endfor %}{% endfor %}
 
+<section class="admin-panel"><div class="admin-panel__header"><h2>{{ ui_text('admin.forum.taxonomy.tags') }}</h2></div><form method="post" action="{{ path('admin_forum_topic_tags',{id:topic.id}) }}" class="admin-form-grid"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_tags_' ~ topic.id) }}"><label class="is-wide"><span>{{ ui_text('admin.forum.taxonomy.hint') }}</span><input name="tags" maxlength="500" value="{{ topic_tags|join(', ') }}"></label><button class="admin-button is-primary" type="submit">{{ ui_text('admin.blog.save') }}</button></form></section>
 <section class="admin-panel">
     <div class="admin-panel__header"><div><small>{{ ui_text('admin.forum.index.moderatsiia') }}</small><h2>{{ ui_text('admin.forum.messages') }}</h2></div><span class="admin-badge">{{ posts|length }}</span></div>
     <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>{{ ui_text('admin.forum.message') }}</th><th>{{ ui_text('admin.forum.index.avtor') }}</th><th>{{ ui_text('admin.forum.index.status') }}</th><th class="is-actions">{{ ui_text('admin.forum.col.actions') }}</th></tr></thead><tbody>

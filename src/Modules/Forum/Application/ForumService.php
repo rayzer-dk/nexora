@@ -23,7 +23,7 @@ final readonly class ForumService
     public function boards(int $storeId): array
     {
         $rows = $this->connection->fetchAllAssociative(
-            "SELECT b.id,b.parent_id,b.slug,b.name,b.description,b.sort_order,
+            "SELECT b.id,b.parent_id,b.slug,b.name,b.description,b.sort_order,b.appearance_color,b.appearance_icon,
                 (SELECT COUNT(*) FROM mc_forum_topic t WHERE t.board_id=b.id AND t.status='published') AS topic_count,
                 (SELECT COUNT(*) FROM mc_forum_post p JOIN mc_forum_topic t2 ON t2.id=p.topic_id WHERE t2.board_id=b.id AND t2.status='published' AND p.status='published') AS post_count,
                 (SELECT MAX(p2.published_at) FROM mc_forum_post p2 JOIN mc_forum_topic t3 ON t3.id=p2.topic_id WHERE t3.board_id=b.id AND t3.status='published' AND p2.status='published') AS last_post_at
@@ -52,7 +52,7 @@ final readonly class ForumService
     public function board(int $storeId, string $slug): ?array
     {
         $row = $this->connection->fetchAssociative(
-            "SELECT b.id,b.parent_id,b.slug,b.name,b.description,b.sort_order,pb.slug AS parent_slug,pb.name AS parent_name
+            "SELECT b.id,b.parent_id,b.slug,b.name,b.description,b.sort_order,b.appearance_color,b.appearance_icon,pb.slug AS parent_slug,pb.name AS parent_name
              FROM mc_forum_board b LEFT JOIN mc_forum_board pb ON pb.id=b.parent_id
              WHERE b.store_id=? AND b.slug=? AND b.status='active' LIMIT 1",
             [$storeId, $slug],
@@ -73,7 +73,8 @@ final readonly class ForumService
         };
 
         return $this->connection->fetchAllAssociative(
-            "SELECT t.id,t.customer_id,t.title,t.slug,t.is_pinned,t.is_locked,t.views_count,t.solved_post_id,t.created_at,t.published_at,
+            "SELECT t.id,t.customer_id,t.title,t.slug,t.is_pinned,t.is_locked,t.views_count,t.solved_post_id,t.created_at,t.published_at,b0.appearance_color,fp.avatar_url AS avatar,
+                (SELECT GROUP_CONCAT(ft.tag ORDER BY ft.tag SEPARATOR ',') FROM mc_forum_topic_tag ft WHERE ft.topic_id=t.id) AS tags,
                 CASE WHEN t.customer_id IS NOT NULL THEN COALESCE(NULLIF(fp.nickname,''),CONCAT('member-',LOWER(SUBSTRING(SHA2(c.public_id,256),1,12)),'-',LOWER(CONV(c.id,10,36)))) ELSE t.author_name END AS author_name,
                 (SELECT COUNT(*) FROM mc_forum_post p WHERE p.topic_id=t.id AND p.status='published') AS post_count,
                 COALESCE(t.last_post_at,t.published_at,t.created_at) AS active_at,
@@ -100,7 +101,7 @@ final readonly class ForumService
      *
      * @return array{topics:list<array<string,mixed>>,has_more:bool}
      */
-    public function feed(int $storeId, string $view, int $page, ?int $customerId = null, ?int $boardId = null): array
+    public function feed(int $storeId, string $view, int $page, ?int $customerId = null, ?int $boardId = null, string $tag = ''): array
     {
         $limit = 30;
         $offset = (max(1, min(10000, $page)) - 1) * $limit;
@@ -125,9 +126,14 @@ final readonly class ForumService
             $condition .= ' AND b.id=?';
             $params[] = $boardId;
         }
+        if ($tag !== '') {
+            $condition .= ' AND EXISTS (SELECT 1 FROM mc_forum_topic_tag ft WHERE ft.topic_id=t.id AND ft.tag=?)';
+            $params[] = $tag;
+        }
         $rows = $this->connection->fetchAllAssociative(
             "SELECT t.id,t.title,t.slug,t.customer_id,t.is_pinned,t.is_locked,t.views_count,t.solved_post_id,t.created_at,t.published_at,
-                b.name AS board_name,b.slug AS board_slug,
+                b.name AS board_name,b.slug AS board_slug,b.appearance_color,
+                (SELECT GROUP_CONCAT(ft.tag ORDER BY ft.tag SEPARATOR ',') FROM mc_forum_topic_tag ft WHERE ft.topic_id=t.id) AS tags,
                 CASE WHEN t.customer_id IS NOT NULL THEN COALESCE(NULLIF(fp.nickname,''),CONCAT('member-',LOWER(SUBSTRING(SHA2(c.public_id,256),1,12)),'-',LOWER(CONV(c.id,10,36)))) ELSE t.author_name END AS author_name,
                 fp.avatar_url AS avatar,
                 (SELECT COUNT(*) FROM mc_forum_post p WHERE p.topic_id=t.id AND p.status='published') AS post_count,
@@ -175,6 +181,39 @@ final readonly class ForumService
         );
     }
 
+    /** @return list<array<string,mixed>> */
+    public function popularTags(int $storeId): array
+    {
+        return $this->connection->fetchAllAssociative(
+            "SELECT ft.tag,COUNT(*) AS topic_count FROM mc_forum_topic_tag ft
+             JOIN mc_forum_topic t ON t.id=ft.topic_id JOIN mc_forum_board b ON b.id=t.board_id
+             WHERE b.store_id=? AND b.status='active' AND t.status='published'
+             GROUP BY ft.tag ORDER BY topic_count DESC,ft.tag LIMIT 20", [$storeId],
+        );
+    }
+
+    /** @return list<string> */
+    public function topicTags(int $storeId, int $topicId): array
+    {
+        return array_map('strval', $this->connection->fetchFirstColumn(
+            'SELECT ft.tag FROM mc_forum_topic_tag ft JOIN mc_forum_topic t ON t.id=ft.topic_id JOIN mc_forum_board b ON b.id=t.board_id WHERE b.store_id=? AND t.id=? ORDER BY ft.tag',
+            [$storeId, $topicId],
+        ));
+    }
+
+    public function setTopicTags(int $storeId, int $topicId, string $input): void
+    {
+        $this->connection->transactional(function (Connection $db) use ($storeId, $topicId, $input): void {
+            if ($db->fetchOne('SELECT t.id FROM mc_forum_topic t JOIN mc_forum_board b ON b.id=t.board_id WHERE b.store_id=? AND t.id=? FOR UPDATE', [$storeId, $topicId]) === false) {
+                throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('php.modules.forum.application.forumservice.temu_ne_znaideno'));
+            }
+            $db->delete('mc_forum_topic_tag', ['topic_id' => $topicId]);
+            foreach (ForumTaxonomy::tags($input) as $tag) {
+                $db->insert('mc_forum_topic_tag', ['topic_id' => $topicId, 'tag' => $tag]);
+            }
+        });
+    }
+
     public function topicCount(int $boardId): int
     {
         return (int) $this->connection->fetchOne("SELECT COUNT(*) FROM mc_forum_topic WHERE board_id=? AND status='published'", [$boardId]);
@@ -184,7 +223,8 @@ final readonly class ForumService
     public function topic(int $storeId, int $topicId): ?array
     {
         $row = $this->connection->fetchAssociative(
-            "SELECT t.id,t.customer_id,t.title,t.slug,CASE WHEN t.customer_id IS NOT NULL THEN COALESCE(NULLIF(fp.nickname,''),CONCAT('member-',LOWER(SUBSTRING(SHA2(c.public_id,256),1,12)),'-',LOWER(CONV(c.id,10,36)))) ELSE t.author_name END AS author_name,t.header_text,t.slow_mode_seconds,t.is_pinned,t.is_locked,t.views_count,t.solved_post_id,t.created_at,t.published_at,b.id AS board_id,b.slug AS board_slug,b.name AS board_name,
+            "SELECT t.id,t.customer_id,t.title,t.slug,CASE WHEN t.customer_id IS NOT NULL THEN COALESCE(NULLIF(fp.nickname,''),CONCAT('member-',LOWER(SUBSTRING(SHA2(c.public_id,256),1,12)),'-',LOWER(CONV(c.id,10,36)))) ELSE t.author_name END AS author_name,t.header_text,t.slow_mode_seconds,t.is_pinned,t.is_locked,t.views_count,t.solved_post_id,t.created_at,t.published_at,b.id AS board_id,b.slug AS board_slug,b.name AS board_name,b.appearance_color,
+                (SELECT GROUP_CONCAT(ft.tag ORDER BY ft.tag SEPARATOR ',') FROM mc_forum_topic_tag ft WHERE ft.topic_id=t.id) AS tags,
                 (SELECT COUNT(*) FROM mc_forum_post p2 WHERE p2.topic_id=t.id AND p2.status='published') AS post_count
              FROM mc_forum_topic t
              JOIN mc_forum_board b ON b.id=t.board_id
@@ -207,7 +247,7 @@ final readonly class ForumService
         );
     }
 
-    public function createTopic(int $storeId, string $boardSlug, int $customerId, string $author, string $title, string $body): int
+    public function createTopic(int $storeId, string $boardSlug, int $customerId, string $author, string $title, string $body, string $tags = ''): int
     {
         $author = $this->plain($author, 120, \Commerce\Core\I18n\CanonicalUiText::get('php.modules.customer.application.customerregistrationservice.vkazhit_imia'));
         $title = $this->plain($title, 240, \Commerce\Core\I18n\CanonicalUiText::get('php.modules.forum.application.forumservice.vkazhit_temu'));
@@ -227,7 +267,7 @@ final readonly class ForumService
         $status = $live ? 'published' : 'pending';
         $livenow = $live ? $now : null;
 
-        return $this->connection->transactional(function (Connection $db) use ($storeId, $board, $customerId, $author, $title, $body, $slug, $now, $status, $livenow): int {
+        return $this->connection->transactional(function (Connection $db) use ($storeId, $board, $customerId, $author, $title, $body, $slug, $now, $status, $livenow, $tags): int {
             $db->insert('mc_forum_topic', [
                 'public_id' => $this->publicIds->binary(),
                 'board_id' => (int) $board['id'],
@@ -261,6 +301,9 @@ final readonly class ForumService
                 'customer_id' => $customerId,
                 'created_at' => $now,
             ]);
+            foreach (ForumTaxonomy::tags($tags) as $tag) {
+                $db->insert('mc_forum_topic_tag', ['topic_id' => $topicId, 'tag' => $tag]);
+            }
             return $topicId;
         });
     }
@@ -335,7 +378,7 @@ final readonly class ForumService
     public function moderationQueue(int $storeId): array
     {
         $boards = $this->connection->fetchAllAssociative(
-            'SELECT b.id,b.parent_id,b.slug,b.name,b.description,b.status,b.sort_order,b.created_at,(SELECT COUNT(*) FROM mc_forum_topic t WHERE t.board_id=b.id) AS topic_count FROM mc_forum_board b WHERE b.store_id=? ORDER BY b.sort_order,b.id',
+            'SELECT b.id,b.parent_id,b.slug,b.name,b.description,b.status,b.sort_order,b.appearance_color,b.appearance_icon,b.created_at,(SELECT COUNT(*) FROM mc_forum_topic t WHERE t.board_id=b.id) AS topic_count FROM mc_forum_board b WHERE b.store_id=? ORDER BY b.sort_order,b.id',
             [$storeId],
         );
         $topics = $this->connection->fetchAllAssociative(
@@ -356,7 +399,7 @@ final readonly class ForumService
         return ['boards' => $boards, 'topics' => $topics, 'posts' => $posts, 'published_topics' => $publishedTopics];
     }
 
-    public function createBoard(int $storeId, string $name, string $slug, string $description, int $sortOrder, ?int $parentId = null): void
+    public function createBoard(int $storeId, string $name, string $slug, string $description, int $sortOrder, ?int $parentId = null, string $color = 'default', string $icon = 'messages-square'): void
     {
         $parentId = $this->validParent($storeId, $parentId, null);
         $name = $this->plain($name, 190, \Commerce\Core\I18n\CanonicalUiText::get('php.modules.forum.application.forumservice.vkazhit_nazvu_rozdilu'));
@@ -372,12 +415,13 @@ final readonly class ForumService
         $this->connection->insert('mc_forum_board', [
             'public_id' => $this->publicIds->binary(), 'store_id' => $storeId, 'slug' => $slug, 'name' => $name,
             'description' => $description !== '' ? $description : null, 'status' => 'active', 'sort_order' => $sortOrder, 'parent_id' => $parentId,
+            'appearance_color' => ForumTaxonomy::color($color), 'appearance_icon' => ForumTaxonomy::icon($icon),
             'created_at' => $now, 'updated_at' => $now,
         ]);
     }
 
     /** Rename a section, change its description, order or visibility (active/hidden). */
-    public function updateBoard(int $storeId, int $boardId, string $name, string $description, int $sortOrder, string $status, ?int $parentId = null): void
+    public function updateBoard(int $storeId, int $boardId, string $name, string $description, int $sortOrder, string $status, ?int $parentId = null, ?string $color = null, ?string $icon = null): void
     {
         $parentId = $this->validParent($storeId, $parentId, $boardId);
         $name = $this->plain($name, 190, \Commerce\Core\I18n\CanonicalUiText::get('php.modules.forum.application.forumservice.vkazhit_nazvu_rozdilu'));
@@ -385,10 +429,13 @@ final readonly class ForumService
         if (!in_array($status, ['active', 'hidden'], true)) {
             throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('admin.forum.board.bad_status'));
         }
+        $appearance = [];
+        if ($color !== null) { $appearance['appearance_color'] = ForumTaxonomy::color($color); }
+        if ($icon !== null) { $appearance['appearance_icon'] = ForumTaxonomy::icon($icon); }
         $changed = $this->connection->update('mc_forum_board', [
             'name' => $name, 'description' => $description !== '' ? $description : null, 'sort_order' => max(-100000, min(100000, $sortOrder)),
             'status' => $status, 'parent_id' => $parentId, 'updated_at' => $this->now(),
-        ], ['id' => $boardId, 'store_id' => $storeId]);
+        ] + $appearance, ['id' => $boardId, 'store_id' => $storeId]);
         if ($changed === 0 && $this->connection->fetchOne('SELECT id FROM mc_forum_board WHERE id=? AND store_id=?', [$boardId, $storeId]) === false) {
             throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('admin.forum.board.not_found'));
         }

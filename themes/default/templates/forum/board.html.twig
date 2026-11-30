@@ -3,7 +3,7 @@
 <section class="fx shell">
     <nav class="fx-crumbs" aria-label="{{ ui_text('navigation') }}"><a href="/forum">{{ ui_text('forum') }}</a>{% if board.parent_slug|default('') %}<span aria-hidden="true">{{ ui_icon('chevron-right', 14) }}</span><a href="{{ path('storefront_forum_board',{slug:board.parent_slug}) }}">{{ board.parent_name }}</a>{% endif %}<span aria-hidden="true">{{ ui_icon('chevron-right', 14) }}</span><span>{{ board.name }}</span></nav>
     <header class="fx-head">
-        <div><span class="fx-eyebrow">{{ ui_text('forum_section') }}</span><h1>{{ board.name }}</h1>{% if board.description %}<p>{{ board.description }}</p>{% endif %}</div>
+        <div><span class="fx-eyebrow">{{ ui_text('forum_section') }}</span><h1 class="fx-category-heading"><span class="fx-category-icon" data-forum-color="{{ board.appearance_color }}">{{ ui_icon(board.appearance_icon,24) }}</span>{{ board.name }}</h1>{% if board.description %}<p>{{ board.description }}</p>{% endif %}</div>
         <div class="fx-head__actions">
             <form method="get" action="{{ path('storefront_forum_search') }}" class="fx-search"><input type="search" name="q" minlength="2" placeholder="{{ ui_text('forum_search_placeholder') }}" aria-label="{{ ui_text('forum_search') }}"><button class="button button--primary" type="submit">{{ ui_icon('search', 16) }}<span>{{ ui_text('forum_search') }}</span></button></form>
             {% if app.user %}<button class="button button--primary" type="button" data-forum-compose-open>{{ ui_icon('plus', 16) }}<span>{{ ui_text('create_topic') }}</span></button>{% else %}<a class="button button--primary" href="{{ path('customer_login') }}">{{ ui_text('forum_sign_in_post') }}</a>{% endif %}
@@ -49,6 +49,7 @@
             <input type="hidden" name="rendered_at" value="{{ form_rendered_at }}">
             <label class="forum-honeypot" aria-hidden="true">{{ ui_text('company') }}<input name="company" tabindex="-1" autocomplete="off"></label>
             <label><span>{{ ui_text('topic_title') }}</span><input name="title" required maxlength="240"></label>
+            <label><span>{{ ui_text('forum_taxonomy_tags') }}</span><input name="tags" maxlength="500" placeholder="{{ ui_text('forum_taxonomy_hint') }}"></label>
             <label class="fx-editor"><span>{{ ui_text('message') }}</span>{% include '@storefront/forum/_toolbar.html.twig' %}<textarea name="body" required minlength="3" maxlength="20000" rows="5"></textarea></label>
             <small class="fx-muted">{{ ui_text('forum_format_hint') }}</small><div class="fx-composer-info"><small>{{ ui_text('forum_hub_draft') }}</small><span data-forum-count>0 / 20000</span><button type="button" class="fx-act" data-forum-clear-draft>{{ ui_text('forum_hub_clear_draft') }}</button></div>
             <div class="fx-extras"><label class="fx-file"><span>{{ ui_text('forum_attach_images') }}</span><input type="file" name="images[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>

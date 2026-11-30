@@ -71,7 +71,8 @@ final class ForumController extends AbstractController
             $boardId = null;
         }
         $page = $view === 'categories' ? 1 : max(1, min(10000, $request->query->getInt('page', 1)));
-        $feed = $this->forum->feed($context->storeId, $view === 'categories' ? 'latest' : $view, $page, $customerId, $boardId);
+        $tag = $view === 'categories' ? '' : (\Commerce\Modules\Forum\Application\ForumTaxonomy::tags((string) $request->query->get('tag', ''))[0] ?? '');
+        $feed = $this->forum->feed($context->storeId, $view === 'categories' ? 'latest' : $view, $page, $customerId, $boardId, $tag);
         $canonical = $this->generateUrl('storefront_forum_index', [], \Symfony\Component\Routing\Generator\UrlGeneratorInterface::ABSOLUTE_URL);
         return $this->render('@storefront/forum/index.html.twig', [
             'page_title' => \Commerce\Core\I18n\CanonicalUiText::get('php.modules.forum.http.forumcontroller.forum'),
@@ -81,6 +82,8 @@ final class ForumController extends AbstractController
             'view' => $view,
             'views' => $views,
             'selected_board' => $boardSlug,
+            'selected_tag' => $tag,
+            'popular_tags' => $this->forum->popularTags($context->storeId),
             'page' => $page,
             'has_more' => $feed['has_more'],
             'is_forum_member' => $customerId !== null,
@@ -182,6 +185,7 @@ final class ForumController extends AbstractController
                 $this->profiles->nickname($context->storeId, $user->id()),
                 (string) $request->request->get('title', ''),
                 (string) $request->request->get('body', ''),
+                (string) $request->request->get('tags', ''),
             );
             $firstPostId = (int) $this->forum->firstPostId($topicId);
             $this->saveUploads($request, $firstPostId, $user->id());

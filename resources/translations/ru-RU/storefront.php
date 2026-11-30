@@ -1713,4 +1713,8 @@ return [
     'forum_hub_last_post' => 'Последнее сообщение на странице',
     'forum_hub_reply_hint' => 'Присоединяйтесь к обсуждению.',
     'forum_hub_related' => 'Похожие обсуждения',
+    'forum_taxonomy_tags' => 'Теги',
+    'forum_taxonomy_hint' => 'До 5 тегов через запятую',
+    'forum_taxonomy_popular' => 'Популярные теги',
+    'forum_taxonomy_clear' => 'Сбросить тег',
 ];

@@ -1713,4 +1713,8 @@ You can still see it while signed in: %url%',
     'forum_hub_last_post' => 'Last post on page',
     'forum_hub_reply_hint' => 'Join the discussion.',
     'forum_hub_related' => 'Related discussions',
+    'forum_taxonomy_tags' => 'Tags',
+    'forum_taxonomy_hint' => 'Up to 5 comma-separated tags',
+    'forum_taxonomy_popular' => 'Popular tags',
+    'forum_taxonomy_clear' => 'Clear tag',
 ];

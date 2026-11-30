@@ -1713,4 +1713,8 @@ return [
     'forum_hub_last_post' => 'Останній допис на сторінці',
     'forum_hub_reply_hint' => 'Долучіться до обговорення.',
     'forum_hub_related' => 'Схожі обговорення',
+    'forum_taxonomy_tags' => 'Теги',
+    'forum_taxonomy_hint' => 'До 5 тегів через кому',
+    'forum_taxonomy_popular' => 'Популярні теги',
+    'forum_taxonomy_clear' => 'Скинути тег',
 ];
