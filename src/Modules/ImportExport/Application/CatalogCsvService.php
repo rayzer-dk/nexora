@@ -26,7 +26,7 @@ final readonly class CatalogCsvService
     {
         if ($selected === null) return self::EXPORT_FIELDS;
         if ($selected === [] || array_diff($selected, self::EXPORT_FIELDS) !== []) {
-            throw new \InvalidArgumentException('Invalid CSV export columns.');
+            throw new \InvalidArgumentException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.error.catalog_export.columns'));
         }
         return array_values(array_intersect(self::EXPORT_FIELDS, $selected));
     }

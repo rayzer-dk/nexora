@@ -260,7 +260,7 @@ final class CommerceOperationsAdminController extends AbstractController
                     $format = (string)$request->request->get('remote_format', 'xml');
                     if (!in_array($format, ['csv','xlsx','xml','yml','json'], true)) throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.format'));
                     $temporary = tempnam(sys_get_temp_dir(), 'nx-remote-');
-                    if ($temporary === false) throw new \RuntimeException('Cannot create temporary file');
+                    if ($temporary === false) throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.temp_create'));
                     try {
                         $this->remoteCatalog->download((string)$request->request->get('remote_url'), $temporary);
                         $inspection = $this->universalImport->stage($temporary, 'remote-catalog.' . $format, $context->storeId);
@@ -314,7 +314,7 @@ final class CommerceOperationsAdminController extends AbstractController
         }
         return new StreamedResponse(function () use ($context, $fields): void {
             $fp = fopen('php://output', 'wb');
-            if ($fp === false) throw new \RuntimeException('Unable to open CSV output.');
+            if ($fp === false) throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.f354cf4cb532'));
             try {
                 $this->csv->writeProductsCsv($fp, $context->storeId, $context->marketId, $context->locale, $fields);
             } finally {

@@ -27,7 +27,7 @@ final readonly class LandingPageStore
     private function key(int $storeId, string $slug): string
     {
         if (!self::validSlug($slug) || $storeId < 1) {
-            throw new \InvalidArgumentException('Invalid landing page key');
+            throw new \InvalidArgumentException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.error.landing.invalid_key'));
         }
 
         return $this->prefix($storeId) . $slug;

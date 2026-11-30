@@ -2140,4 +2140,9 @@ return [
     'runtime.error.payment.privat_parts.no_token_prefix' => 'PrivatBank не вернул токен: ',
     'runtime.error.payment.privat_parts.not_configured' => 'Оплата частями PrivatBank не настроена.',
     'runtime.error.payment.privat_parts.http_prefix' => 'PrivatBank ответил HTTP ',
+    'runtime.error.catalog_export.columns' => 'Недопустимые столбцы экспорта CSV.',
+    'runtime.error.catalog_import.lock' => 'Не удалось заблокировать задание импорта каталога.',
+    'runtime.error.catalog_import.checkpoint_write' => 'Не удалось сохранить контрольную точку импорта.',
+    'runtime.error.catalog_import.checkpoint_publish' => 'Не удалось зафиксировать контрольную точку импорта.',
+    'runtime.error.landing.invalid_key' => 'Недопустимый идентификатор лендинга.',
 ];

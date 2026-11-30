@@ -34,19 +34,19 @@ final readonly class CatalogImportQueue
     {
         $temp = $file . '.tmp';
         if (file_put_contents($temp, json_encode($data, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE), LOCK_EX) === false) {
-            throw new \RuntimeException('Cannot persist import checkpoint');
+            throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.error.catalog_import.checkpoint_write'));
         }
         chmod($temp, 0600);
-        if (!rename($temp, $file)) throw new \RuntimeException('Cannot publish import checkpoint');
+        if (!rename($temp, $file)) throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.error.catalog_import.checkpoint_publish'));
     }
 
     private function locked(string $base, callable $callback): mixed
     {
         $lock = fopen($base . '.lock', 'c');
-        if ($lock === false) throw new \RuntimeException('Cannot lock import');
+        if ($lock === false) throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.error.catalog_import.lock'));
         chmod($base . '.lock', 0600);
         try {
-            if (!flock($lock, LOCK_EX)) throw new \RuntimeException('Cannot lock import');
+            if (!flock($lock, LOCK_EX)) throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.error.catalog_import.lock'));
             return $callback();
         } finally {
             flock($lock, LOCK_UN);

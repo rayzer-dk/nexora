@@ -2140,4 +2140,9 @@ return [
     'runtime.error.payment.privat_parts.no_token_prefix' => 'PrivatBank PayParts returned no token: ',
     'runtime.error.payment.privat_parts.not_configured' => 'PrivatBank PayParts are not configured.',
     'runtime.error.payment.privat_parts.http_prefix' => 'PrivatBank PayParts returned HTTP ',
+    'runtime.error.catalog_export.columns' => 'Invalid CSV export columns.',
+    'runtime.error.catalog_import.lock' => 'Unable to lock catalog import.',
+    'runtime.error.catalog_import.checkpoint_write' => 'Unable to save the import checkpoint.',
+    'runtime.error.catalog_import.checkpoint_publish' => 'Unable to publish the import checkpoint.',
+    'runtime.error.landing.invalid_key' => 'Invalid landing page key.',
 ];
