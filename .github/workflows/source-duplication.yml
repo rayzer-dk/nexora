@@ -2,7 +2,7 @@ name: Source duplication audit
 
 on:
   push:
-    branches: [main, release/4.0.24]
+    branches: [main, release/4.0.24, release/4.0.25]
   workflow_dispatch:
 
 permissions:
