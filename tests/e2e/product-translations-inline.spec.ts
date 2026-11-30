@@ -158,3 +158,36 @@ test('a language that only has the default-language copy stays a copy until its 
   await page.goto(`/admin/catalog/products?search=${sku}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('tr', { hasText: sku })).toHaveCount(0);
 });
+
+test('quick product creation keeps localized names and one shared price and stock', async ({ page }) => {
+  await loginAdmin(page);
+  await page.goto('/admin/catalog/products/quick', { waitUntil: 'domcontentloaded' });
+  await expectNoServerError(page);
+  const form = page.locator('[data-quick-add-form]');
+  const tabs = form.locator('[data-lang-tab]');
+  test.skip(await tabs.count() < 2, 'Requires at least two enabled content languages.');
+  const stamp = Date.now();
+  const mainName = 'Quick multilingual ' + stamp;
+  const translated = 'Quick translated ' + stamp;
+  await form.locator('input[name="name"]').fill(mainName);
+  await form.locator('input[name="price"]').fill('123.45');
+  await form.locator('input[name="stock_quantity"]').fill('7');
+  const other = tabs.last();
+  const code = (await other.getAttribute('data-lang-tab'))!;
+  const locale = code.replace(/^lang-/, '');
+  await other.click();
+  const localized = form.locator('input[name="tr[' + locale + '][name]"]');
+  await expect(localized).toBeVisible();
+  await localized.fill(translated);
+  await expect(form.locator('input[name="price"]')).toHaveValue('123.45');
+  await expect(form.locator('input[name="stock_quantity"]')).toHaveValue('7');
+  await form.locator('[data-lang-tab][aria-pressed="false"]').first().click();
+  await Promise.all([
+    page.waitForURL(/\/admin\/catalog\/products\/[^/]+\/edit/),
+    form.locator('button[type="submit"]').click(),
+  ]);
+  await expectNoServerError(page);
+  await openProductTab(page, 'general');
+  await page.locator('[data-lang-tab="' + code + '"]').click();
+  await expect(page.locator('input[name="tr[' + locale + '][name]"]')).toHaveValue(translated);
+});
