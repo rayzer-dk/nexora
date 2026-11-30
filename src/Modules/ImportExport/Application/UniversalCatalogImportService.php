@@ -148,7 +148,7 @@ final readonly class UniversalCatalogImportService
                     foreach($ml as $loc=>$fields){
                         $data=[]; foreach($fields as $field=>$header){$data[$field]=(string)($row[$index[$header]]??'');}
                         if(trim((string)($data['name']??''))==='')continue;
-                        try{$this->translations->upsertBySku($storeId,$sku,$loc,$data);}catch(\Throwable $e){$result['failed']=((int)($result['failed']??0))+1;if(count($result['errors']??[])<50)$result['errors'][]=$sku.' ['.$loc.']: '.$e->getMessage();}
+                        try{$this->translations->upsertBySku($storeId,$sku,$loc,$data);}catch(\Throwable $e){$result['translation_failed']=((int)($result['translation_failed']??0))+1;if(count($result['errors']??[])<50)$result['errors'][]=$sku.' ['.$loc.']: '.($e instanceof \DomainException?$e->getMessage():CanonicalUiText::get('import.universal.error.process'));}
                     }
                 }
             }

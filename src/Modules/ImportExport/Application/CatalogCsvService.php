@@ -57,6 +57,7 @@ final readonly class CatalogCsvService
         $line=1+$rowOffset;
         while(($raw=fgetcsv($fh,0,',','"',''))!==false){$line++; if(++$stats['rows']>self::MAX_IMPORT_ROWS){$stats['errors'][]=\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.perevyshcheno_limit').self::MAX_IMPORT_ROWS.\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.riadkiv');break;} $row=[]; foreach($header as $i=>$key)$row[$key]=(string)($raw[$i]??'');
             try{
+                if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,189}$/D',trim((string)($row['sku']??'')))) throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.nekorektnyi_sku'));
                 $existing=$storeId>0?$this->db->fetchAssociative('SELECT p.public_id,v.id AS matched_variant_id FROM mc_product_variant v JOIN mc_product p ON p.id=v.product_id JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? WHERE v.sku=? LIMIT 1',[$storeId,trim($row['sku']??'')]):false;
                 $current=null;
                 if ($existingOnly && !is_array($existing)) { ++$stats['skipped']; continue; }

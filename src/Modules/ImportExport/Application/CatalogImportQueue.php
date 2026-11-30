@@ -65,7 +65,7 @@ final readonly class CatalogImportQueue
             $preview = $this->import->process($token, $mapping, $storeId, $marketId, $locale, false, 0, 1, false, $updateFields,$existingOnly);
             $this->write($base . '.job.json', ['token'=>$token,'name'=>(string)$meta['name'],'format'=>(string)$meta['format'],
                 'store_id'=>$storeId,'market_id'=>$marketId,'locale'=>$locale,'mapping'=>$mapping,'update_fields'=>$updateFields,'existing_only'=>$existingOnly,'status'=>'queued',
-                'offset'=>0,'total'=>(int)$preview['total'],'created'=>0,'updated'=>0,'failed'=>0,'skipped'=>0,'errors'=>[]]);
+                'offset'=>0,'total'=>(int)$preview['total'],'created'=>0,'updated'=>0,'failed'=>0,'skipped'=>0,'translation_failed'=>0,'errors'=>[]]);
         });
     }
 
@@ -113,7 +113,7 @@ final readonly class CatalogImportQueue
                     try {
                         $part = $this->import->process($job['token'], $job['mapping'], $job['store_id'], $job['market_id'], $job['locale'], true, $job['offset'], 100, true, $job['update_fields']??null,(bool)($job['existing_only']??false));
                         $job['offset'] += (int)$part['step'];
-                        foreach (['created','updated','failed','skipped'] as $key) $job[$key] = (int)($job[$key]??0) + (int)($part[$key] ?? 0);
+                        foreach (['created','updated','failed','skipped','translation_failed'] as $key) $job[$key] = (int)($job[$key]??0) + (int)($part[$key] ?? 0);
                         $job['errors'] = array_slice(array_merge($job['errors'], $part['errors'] ?? []), 0, 50);
                         $processed += (int)$part['step'];
                         if ($part['done']) $job['status'] = 'done';
