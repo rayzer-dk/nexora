@@ -14,7 +14,7 @@
         <aside class="fx-hub-nav">
             <nav class="fx-panel fx-hub-links" aria-label="{{ ui_text('navigation') }}">
                 <h2>{{ ui_text('forum_hub_discussions') }}</h2>
-                {% for key in views %}<a href="{{ path('storefront_forum_index', key == 'categories' ? {} : {view:key,board:selected_board,tag:selected_tag}) }}"{{ view == key ? ' aria-current="page"' : '' }}>{{ ui_icon(icons[key],17) }}<span>{{ labels[key] }}</span>{% if key == 'unread' and unread_count > 0 %}<span class="fx-count">{{ unread_count }}</span>{% endif %}</a>{% endfor %}
+                {% for key in views %}<a href="{{ path('storefront_forum_index', key == 'categories' ? {view:'categories'} : {view:key,board:selected_board,tag:selected_tag}) }}"{{ view == key ? ' aria-current="page"' : '' }}>{{ ui_icon(icons[key],17) }}<span>{{ labels[key] }}</span>{% if key == 'unread' and unread_count > 0 %}<span class="fx-count">{{ unread_count }}</span>{% endif %}</a>{% endfor %}
                 <h2>{{ ui_text('forum_hub_categories') }}</h2>
                 {% for category in boards %}<a class="{{ category.parent_id ? 'fx-hub-child' : '' }}" href="{{ path('storefront_forum_board',{slug:category.slug}) }}"><span class="fx-category-icon" data-forum-color="{{ category.appearance_color }}">{{ ui_icon(category.appearance_icon,16) }}</span><span class="fx-category-name">{{ category.name }}</span><small>{{ category.topic_count }}</small></a>{% endfor %}
                 <a href="{{ path('storefront_forum_rules') }}">{{ ui_icon('shield-check',16) }}<span>{{ ui_text('forum_rules_link') }}</span></a>

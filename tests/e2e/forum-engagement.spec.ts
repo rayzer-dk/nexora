@@ -52,6 +52,16 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await expectNoServerError(page);
   const after = Number(((await page.locator('.fx-post').first().locator('.fx-vote__score').innerText()).replace('+', '')).trim());
   expect(after).toBe(before + 1);
+  const helpful = page.locator('.fx-post').first().locator('form').filter({has:page.locator('input[name="reaction"][value="helpful"]')}).locator('button');
+  await expect(helpful).toHaveAttribute('aria-pressed','false');
+  await helpful.click();
+  await expect(helpful).toHaveAttribute('aria-pressed','true');
+  const thanks = page.locator('.fx-post').first().locator('form').filter({has:page.locator('input[name="reaction"][value="thanks"]')}).locator('button');
+  await thanks.click();
+  await expect(thanks).toHaveAttribute('aria-pressed','true');
+  await expect(helpful).toHaveAttribute('aria-pressed','false');
+  await thanks.click();
+  await expect(thanks).toHaveAttribute('aria-pressed','false');
 
   const favorite = page.locator('.fx-head__actions form button').first();
   await expect(favorite).toHaveAttribute('aria-pressed', 'false');

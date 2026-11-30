@@ -32,7 +32,7 @@ final readonly class ForumEngagementService
         }
         $post = $this->connection->fetchAssociative(
             "SELECT p.customer_id FROM mc_forum_post p JOIN mc_forum_topic t ON t.id=p.topic_id JOIN mc_forum_board b ON b.id=t.board_id
-             WHERE p.id=? AND b.store_id=? AND p.status='published' AND t.status='published' LIMIT 1",
+             WHERE p.id=? AND b.store_id=? AND b.status='active' AND p.status='published' AND t.status='published' LIMIT 1",
             [$postId, $storeId],
         );
         if (!is_array($post)) {
@@ -170,7 +170,7 @@ final readonly class ForumEngagementService
         );
         $solutions = $this->connection->fetchAllKeyValue(
             "SELECT p.customer_id,COUNT(*) FROM mc_forum_topic t JOIN mc_forum_post p ON p.id=t.solved_post_id JOIN mc_forum_board b ON b.id=t.board_id
-             WHERE b.store_id=? AND b.status='active' AND t.status='published' AND p.status='published' AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
+             WHERE b.store_id=? AND b.status='active' AND t.status='published' AND p.status='published' AND (t.customer_id IS NULL OR p.customer_id<>t.customer_id) AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
             [$storeId, ...$ids],
         );
         $avatars = $this->connection->fetchAllKeyValue("SELECT customer_id,avatar_url FROM mc_forum_profile WHERE store_id=? AND customer_id IN ({$in})", [$storeId, ...$ids]);

@@ -98,7 +98,7 @@ final class ForumController extends AbstractController
             'notification_count' => $customerId !== null ? $this->inbox->count($context->storeId,$customerId) : 0,
             'seo_head' => [
                 'canonical' => $canonical,
-                'robots' => $view === 'categories' ? 'index,follow,max-image-preview:large' : 'noindex,follow',
+                'robots' => !$request->query->has('view') || $view === 'categories' ? 'index,follow,max-image-preview:large' : 'noindex,follow',
             ],
         ]);
     }

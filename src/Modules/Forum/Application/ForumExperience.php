@@ -59,7 +59,8 @@ final readonly class ForumExperience
     public function rights(int $storeId,?int $customerId): array
     {
         $config = $this->all($storeId);
-        $points = $customerId === null ? -1 : $this->engagement->memberCards($storeId,[$customerId])[$customerId]['points'];
+        $requiresRank = array_filter($config['rights'],static fn (string $rank): bool => $rank !== 'newbie') !== [];
+        $points = $customerId === null ? -1 : ($requiresRank ? $this->engagement->memberCards($storeId,[$customerId])[$customerId]['points'] : 0);
         $result = [];
         foreach (self::ACTIONS as $action) {
             $result[$action] = $points >= self::RANKS[$config['rights'][$action]];
