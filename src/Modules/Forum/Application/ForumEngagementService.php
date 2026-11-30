@@ -14,6 +14,7 @@ final readonly class ForumEngagementService
     /** Points a member needs for each rank: posts + 3 × reputation. The key is the translation suffix. */
     private const RANKS = [5 => 'veteran', 4 => 'expert', 3 => 'active', 2 => 'member'];
     private const RANK_POINTS = [5 => 400, 4 => 120, 3 => 30, 2 => 5];
+    public const REACTIONS = ['helpful' => 3, 'thanks' => 2, 'insightful' => 2, 'agree' => 1, 'celebrate' => 1];
 
     public function __construct(private Connection $connection)
     {
@@ -48,6 +49,42 @@ final readonly class ForumEngagementService
         }
 
         return ['score' => $this->score($postId), 'mine' => $current === $wanted ? 0 : $wanted];
+    }
+
+    /** One additional reaction per member and post, independently of the existing up/down vote. */
+    public function react(int $storeId, int $topicId, int $postId, int $customerId, string $kind): bool
+    {
+        if (!isset(self::REACTIONS[$kind])) {
+            return false;
+        }
+        return $this->connection->transactional(function (Connection $db) use ($storeId,$topicId,$postId,$customerId,$kind): bool {
+            $post = $db->fetchAssociative("SELECT p.customer_id FROM mc_forum_post p JOIN mc_forum_topic t ON t.id=p.topic_id JOIN mc_forum_board b ON b.id=t.board_id WHERE p.id=? AND t.id=? AND b.store_id=? AND b.status='active' AND p.status='published' AND t.status='published' FOR UPDATE", [$postId,$topicId,$storeId]);
+            if (!is_array($post) || (int)($post['customer_id'] ?? 0) === $customerId) {
+                return false;
+            }
+            $current = $db->fetchOne("SELECT reaction FROM mc_forum_reaction WHERE post_id=? AND customer_id=? AND reaction IN ('helpful','thanks','insightful','agree','celebrate') LIMIT 1", [$postId,$customerId]);
+            $db->executeStatement("DELETE FROM mc_forum_reaction WHERE post_id=? AND customer_id=? AND reaction IN ('helpful','thanks','insightful','agree','celebrate')", [$postId,$customerId]);
+            if ($current !== $kind) {
+                $db->insert('mc_forum_reaction',['post_id'=>$postId,'customer_id'=>$customerId,'reaction'=>$kind,'created_at'=>$this->now()]);
+            }
+            return true;
+        });
+    }
+
+    /** @param list<int> $postIds
+     * @return array<int,array<string,array{count:int,mine:bool}>> */
+    public function reactions(int $storeId, array $postIds, ?int $customerId): array
+    {
+        if ($postIds === []) {
+            return [];
+        }
+        $in = implode(',',array_fill(0,count($postIds),'?'));
+        $rows = $this->connection->fetchAllAssociative("SELECT r.post_id,r.reaction,COUNT(*) AS total,MAX(CASE WHEN r.customer_id=? THEN 1 ELSE 0 END) AS mine FROM mc_forum_reaction r JOIN mc_forum_post p ON p.id=r.post_id JOIN mc_forum_topic t ON t.id=p.topic_id JOIN mc_forum_board b ON b.id=t.board_id WHERE b.store_id=? AND b.status='active' AND p.status='published' AND t.status='published' AND r.post_id IN ({$in}) AND r.reaction IN ('helpful','thanks','insightful','agree','celebrate') GROUP BY r.post_id,r.reaction", [$customerId ?? 0,$storeId,...$postIds]);
+        $result = [];
+        foreach ($rows as $row) {
+            $result[(int)$row['post_id']][(string)$row['reaction']] = ['count'=>(int)$row['total'],'mine'=>(bool)$row['mine']];
+        }
+        return $result;
     }
 
     /** Marks a reply as the solution of its topic (or takes the mark away). Only the topic author may do it. */
@@ -111,7 +148,7 @@ final readonly class ForumEngagementService
      * Posts, reputation and rank of several members at once.
      *
      * @param list<int> $customerIds
-     * @return array<int,array{posts:int,reputation:int,rank:string,avatar:?string}>
+     * @return array<int,array{posts:int,reputation:int,rank:string,avatar:?string,points:int,days:int,solutions:int,badges:list<string>,progress:int,next_rank:?string}>
      */
     public function memberCards(int $storeId, array $customerIds): array
     {
@@ -122,27 +159,50 @@ final readonly class ForumEngagementService
         $in = implode(',', array_fill(0, count($ids), '?'));
         $posts = $this->connection->fetchAllKeyValue(
             "SELECT p.customer_id,COUNT(*) FROM mc_forum_post p JOIN mc_forum_topic t ON t.id=p.topic_id JOIN mc_forum_board b ON b.id=t.board_id
-             WHERE b.store_id=? AND p.status='published' AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
+             WHERE b.store_id=? AND b.status='active' AND t.status='published' AND p.status='published' AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
             [$storeId, ...$ids],
         );
         $votes = $this->connection->fetchAllKeyValue(
-            "SELECT p.customer_id,SUM(CASE WHEN r.reaction IN ('like','up') THEN 1 WHEN r.reaction='down' THEN -1 ELSE 0 END)
+            "SELECT p.customer_id,SUM(CASE WHEN r.reaction IN ('like','up','agree','celebrate') THEN 1 WHEN r.reaction IN ('thanks','insightful') THEN 2 WHEN r.reaction='helpful' THEN 3 WHEN r.reaction='down' THEN -1 ELSE 0 END)
              FROM mc_forum_reaction r JOIN mc_forum_post p ON p.id=r.post_id JOIN mc_forum_topic t ON t.id=p.topic_id JOIN mc_forum_board b ON b.id=t.board_id
-             WHERE b.store_id=? AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
+             WHERE b.store_id=? AND b.status='active' AND t.status='published' AND p.status='published' AND r.customer_id<>p.customer_id AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
             [$storeId, ...$ids],
         );
         $solutions = $this->connection->fetchAllKeyValue(
             "SELECT p.customer_id,COUNT(*) FROM mc_forum_topic t JOIN mc_forum_post p ON p.id=t.solved_post_id JOIN mc_forum_board b ON b.id=t.board_id
-             WHERE b.store_id=? AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
+             WHERE b.store_id=? AND b.status='active' AND t.status='published' AND p.status='published' AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
             [$storeId, ...$ids],
         );
         $avatars = $this->connection->fetchAllKeyValue("SELECT customer_id,avatar_url FROM mc_forum_profile WHERE store_id=? AND customer_id IN ({$in})", [$storeId, ...$ids]);
+        $days = $this->connection->fetchAllKeyValue("SELECT customer_id,GREATEST(0,DATEDIFF(UTC_TIMESTAMP(),created_at)) FROM mc_forum_profile WHERE store_id=? AND customer_id IN ({$in})", [$storeId,...$ids]);
         $out = [];
         foreach ($ids as $id) {
             $count = (int) ($posts[$id] ?? 0);
             $reputation = (int) ($votes[$id] ?? 0) + 5 * (int) ($solutions[$id] ?? 0);
             $avatar = trim((string) ($avatars[$id] ?? ''));
-            $out[$id] = ['posts' => $count, 'reputation' => $reputation, 'rank' => $this->rank($count + 3 * max(0, $reputation)), 'avatar' => $avatar !== '' ? $avatar : null];
+            $age = (int)($days[$id] ?? 0);
+            $solved = (int)($solutions[$id] ?? 0);
+            $points = $count + 3 * max(0,$reputation) + min(120,intdiv($age,30));
+            $rank = $this->rank($points);
+            $badges = [];
+            foreach (['first_post'=>$count>=1,'helper'=>$solved>=1,'problem_solver'=>$solved>=10,'respected'=>$reputation>=25,'contributor'=>$count>=100,'anniversary'=>$age>=365,'longtime'=>$age>=1095] as $badge=>$earned) {
+                if ($earned) {
+                    $badges[] = $badge;
+                }
+            }
+            $next = null;
+            $lower = 0;
+            $upper = 0;
+            foreach (array_reverse(self::RANK_POINTS,true) as $level=>$need) {
+                if ($points < $need) {
+                    $next = self::RANKS[$level];
+                    $upper = $need;
+                    break;
+                }
+                $lower = $need;
+            }
+            $progress = $next === null ? 100 : (int)floor(100 * ($points-$lower)/max(1,$upper-$lower));
+            $out[$id] = ['posts'=>$count,'reputation'=>$reputation,'rank'=>$rank,'avatar'=>$avatar !== '' ? $avatar : null,'points'=>$points,'days'=>$age,'solutions'=>$solved,'badges'=>$badges,'progress'=>$progress,'next_rank'=>$next];
         }
 
         return $out;

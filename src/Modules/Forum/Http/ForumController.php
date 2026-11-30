@@ -356,6 +356,8 @@ final class ForumController extends AbstractController
             'bookmarked_posts' => $customerId !== null ? $this->bookmarks->forTopic($context->storeId, $customerId, $id) : [],
             'related_topics' => array_slice(array_values(array_filter($this->forum->feed($context->storeId, 'latest', 1, $customerId, (int) $topic['board_id'])['topics'], static fn (array $item): bool => (int) $item['id'] !== $id)), 0, 5),
             'cards' => $cards,
+            'reactions' => $this->engagement->reactions($context->storeId, array_map(static fn (array $p): int => (int)$p['id'], $posts), $customerId),
+            'reaction_types' => array_keys(ForumEngagementService::REACTIONS),
             'attachments' => $this->media->forPosts(array_map(static fn (array $p): int => (int) $p['id'], $posts)),
             'poll' => $this->polls->forTopic($id, $customerId),
             'is_moderator' => $customerId !== null && $this->staff->isModerator($id, $customerId),
@@ -443,6 +445,7 @@ final class ForumController extends AbstractController
             throw $this->createNotFoundException();
         }
         $member['stats'] = $this->community->memberStats($context->storeId, $id);
+        $member['karma'] = $this->engagement->memberCards($context->storeId, [$id])[$id];
         $viewer = $this->getUser();
         return $this->render('@storefront/forum/member.html.twig', [
             'page_title' => (string) $member['nickname'],
@@ -674,6 +677,20 @@ final class ForumController extends AbstractController
         }
 
         return $this->redirect($this->generateUrl('storefront_forum_topic', ['id' => $id, 'slug' => $slug]) . '#post-' . $postId, 303);
+    }
+
+    #[Route('/forum/t/{id}/{slug}/posts/{postId}/react', name: 'storefront_forum_post_react', methods: ['POST'], requirements: ['id'=>'\\d+','postId'=>'\\d+'], priority:290)]
+    public function react(Request $request,int $id,string $slug,int $postId): Response
+    {
+        $context = $this->contexts->resolve($request);
+        $user = $this->requireForumParticipant($context->storeId);
+        if (!$this->isCsrfTokenValid('forum_react_' . $postId,(string)$request->request->get('_csrf_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if (!$this->engagement->react($context->storeId,$id,$postId,$user->id(),(string)$request->request->get('reaction'))) {
+            throw $this->createAccessDeniedException();
+        }
+        return $this->redirect($this->generateUrl('storefront_forum_topic',['id'=>$id,'slug'=>$slug,'page'=>max(1,$request->request->getInt('page',1))]) . '#post-' . $postId,303);
     }
 
     #[Route('/forum/t/{id}/{slug}/poll/{pollId}/vote', name: 'storefront_forum_poll_vote', methods: ['POST'], requirements: ['id' => '\\d+', 'pollId' => '\\d+'], priority: 290)]
