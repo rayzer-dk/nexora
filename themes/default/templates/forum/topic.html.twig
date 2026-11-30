@@ -26,6 +26,7 @@
         </div>
     </header>
 
+    {% include '@storefront/forum/_notifications_bar.html.twig' %}
     {% for message in app.flashes('success') %}<div class="store-notice is-success" data-store-toast-source>{{ message }}</div>{% endfor %}
     {% for message in app.flashes('error') %}<div class="store-notice is-error" data-store-toast-source>{{ message }}</div>{% endfor %}
 
@@ -81,14 +82,14 @@
             {% else %}
             {% set card = cards[post.customer_id]|default(null) %}
             {% set is_solution = topic.solved_post_id and topic.solved_post_id == post.id %}
-            <article class="fx-post{{ is_solution ? ' is-solution' : '' }}{{ current_customer_id and current_customer_id == post.customer_id ? ' is-own' : '' }}" id="post-{{ post.id }}">
+            <article class="fx-post{{ is_solution ? ' is-solution' : '' }}{{ current_customer_id and current_customer_id == post.customer_id ? ' is-own' : '' }}{{ post.id in unread_posts ? ' is-unread' : '' }}" id="post-{{ post.id }}">
                 <aside class="fx-author">
                     {% if card and card.avatar %}<img class="fx-avatar" src="{{ card.avatar }}" alt="" width="56" height="56" loading="lazy">{% else %}<span class="fx-avatar" aria-hidden="true">{{ post.author_name|first|upper }}</span>{% endif %}
                     {% if post.customer_id %}<a class="fx-author__name" href="{{ path('storefront_forum_member',{id:post.customer_id}) }}">{{ post.author_name }}</a>{% else %}<strong class="fx-author__name">{{ post.author_name }}</strong>{% endif %}
                     {% if card %}<span class="fx-rank is-{{ card.rank }}">{{ rank_names[card.rank] }}</span><small class="fx-author__stats">{{ card.posts }} {{ ui_text('forum_posts_short') }} · {{ ui_text('forum_reputation') }} {{ card.reputation > 0 ? '+' : '' }}{{ card.reputation }}</small>{% endif %}
                 </aside>
                 <div class="fx-post__content">
-                    <header class="fx-post__head"><time datetime="{{ post.published_at|default(post.created_at) }}">{{ (post.published_at|default(post.created_at))|slice(0,16) }}</time>{% if post.edited_at %}<span>· {{ ui_text('forum_edited') }}</span>{% endif %}{% if is_solution %}<span class="fx-tag is-ok">{{ ui_icon('check', 12) }}{{ ui_text('forum_solution_post') }}</span>{% endif %}<a class="fx-post__anchor" href="#post-{{ post.id }}" aria-label="#">#{{ loop.index + (page - 1) * 30 }}</a></header>
+                    <header class="fx-post__head"><time datetime="{{ post.published_at|default(post.created_at) }}">{{ (post.published_at|default(post.created_at))|slice(0,16) }}</time>{% if post.id in unread_posts %}<span class="fx-tag is-new">{{ ui_text('forum_unread') }}</span>{% endif %}{% if post.edited_at %}<span>· {{ ui_text('forum_edited') }}</span>{% endif %}{% if is_solution %}<span class="fx-tag is-ok">{{ ui_icon('check', 12) }}{{ ui_text('forum_solution_post') }}</span>{% endif %}<a class="fx-post__anchor" href="#post-{{ post.id }}" aria-label="#">#{{ loop.index + (page - 1) * 30 }}</a></header>
                     <div class="fx-post__body">{{ post.body_text|forum_format(mentions) }}</div>
                     {% if attachments[post.id] is defined %}<div class="fx-gallery">{% for img in attachments[post.id] %}<a href="{{ img.url }}" target="_blank" rel="noopener"><img src="{{ img.url }}" alt="{{ img.name }}" width="{{ img.width }}" height="{{ img.height }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
                     <footer class="fx-post__foot">
@@ -103,7 +104,7 @@
                         </span>
                         {% if app.user %}
 <form method="post" action="{{ path('storefront_forum_post_bookmark',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_bookmark_' ~ post.id) }}"><input type="hidden" name="enabled" value="{{ post.id in bookmarked_posts ? 0 : 1 }}"><input type="hidden" name="page" value="{{ page }}"><button type="submit" class="fx-act{{ post.id in bookmarked_posts ? ' is-on' : '' }}" aria-pressed="{{ post.id in bookmarked_posts ? 'true' : 'false' }}" data-forum-bookmark>{{ ui_icon('bookmark',14) }}{{ ui_text(post.id in bookmarked_posts ? 'forum_bookmark_remove' : 'forum_bookmark_add') }}</button></form>
-                            {% if not topic.is_locked %}<button type="button" class="fx-act" data-forum-quote data-forum-quote-author="{{ post.author_name|e('html_attr') }}" data-forum-quote-body="{{ post.body_text|slice(0,1000)|e('html_attr') }}">{{ ui_icon('quote', 14) }}{{ ui_text('forum_quote') }}</button>{% endif %}
+                            {% if not topic.is_locked %}<button type="button" class="fx-act" data-forum-quote data-forum-quote-id="{{ post.id }}" data-forum-quote-author="{{ post.author_name|e('html_attr') }}" data-forum-quote-body="{{ post.body_text|slice(0,1000)|e('html_attr') }}">{{ ui_icon('quote', 14) }}{{ ui_text('forum_quote') }}</button>{% endif %}
                             {% if current_customer_id == topic.customer_id and current_customer_id != post.customer_id %}
                                 <form method="post" action="{{ path('storefront_forum_post_solution',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_solution_' ~ post.id) }}"><button type="submit" class="fx-act{{ is_solution ? ' is-on' : '' }}">{{ ui_icon('circle-check', 14) }}{{ is_solution ? ui_text('forum_unmark_solution') : ui_text('forum_mark_solution') }}</button></form>
                             {% endif %}
@@ -156,7 +157,7 @@
         <button class="modal__close button button--ghost button--icon" type="button" data-forum-compose-close aria-label="{{ ui_text('close') }}" title="{{ ui_text('close') }}">{{ ui_icon('x', 20) }}</button>
         <span class="eyebrow">{{ ui_text('reply_label') }}</span><h2 id="forum-reply-title">{{ ui_text('add_reply') }}</h2><p>{{ ui_text('forum_posting_as')|replace({'%name%': forum_nickname}) }} {{ ui_text('reply_moderation_text') }}</p>
         <form method="post" enctype="multipart/form-data" action="{{ path('storefront_forum_reply',{id:topic.id,slug:topic.slug}) }}">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_reply_' ~ topic.id) }}"><input type="hidden" name="rendered_at" value="{{ form_rendered_at }}">
+            <input type="hidden" name="reply_to_post_id" value="0"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_reply_' ~ topic.id) }}"><input type="hidden" name="rendered_at" value="{{ form_rendered_at }}">
             <label class="forum-honeypot" aria-hidden="true">{{ ui_text('company') }}<input name="company" tabindex="-1" autocomplete="off"></label>
             <label class="fx-editor"><span>{{ ui_text('message') }}</span>{% include '@storefront/forum/_toolbar.html.twig' %}<textarea name="body" required minlength="3" maxlength="20000" rows="8"></textarea></label>
             <small class="fx-muted">{{ ui_text('forum_format_hint') }}</small><div class="fx-composer-info"><small>{{ ui_text('forum_hub_draft') }}</small><span data-forum-count>0 / 20000</span><button type="button" class="fx-act" data-forum-clear-draft>{{ ui_text('forum_hub_clear_draft') }}</button></div>

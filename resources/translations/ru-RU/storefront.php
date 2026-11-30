@@ -1755,4 +1755,12 @@ return [
     'forum_tb_highlight' => 'Выделить маркером',
     'forum_tb_note' => 'Примечание',
     'forum_tb_ordered' => 'Нумерованный список',
+    'forum_notifications' => 'Уведомления',
+    'forum_notifications_intro' => 'Ответы, упоминания и новые сообщения в подписках.',
+    'forum_notifications_empty' => 'Уведомлений нет',
+    'forum_notifications_read_all' => 'Отметить все прочитанными',
+    'forum_notification_following' => 'Новое сообщение в подписке',
+    'forum_notification_reply' => 'Ответ в вашей теме',
+    'forum_notification_quote' => 'Ответ на ваше сообщение',
+    'forum_notification_mention' => 'Упоминание о вас',
 ];

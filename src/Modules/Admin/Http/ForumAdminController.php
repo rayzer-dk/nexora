@@ -128,6 +128,7 @@ final class ForumAdminController extends AbstractController
         }
         try {
             $this->forum->moderateTopic($context->storeId, $id, $action);
+            if ($action === 'approve') { try { $this->notifications->notifyPublishedReply($context->storeId, (int)$this->forum->firstPostId($id)); } catch (Throwable) { /* Keep moderation independent from delivery. */ } }
             $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('php.modules.admin.http.forumadmincontroller.stan_temy_onovleno'));
         } catch (Throwable $e) {
             $this->addFlash('error', \Commerce\Core\I18n\CanonicalUiText::get('php.modules.admin.http.forumadmincontroller.diiu_ne_vykonano') . $this->safeMessage($e));
@@ -321,7 +322,8 @@ final class ForumAdminController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         try {
-            $this->staff->reply($context->storeId, $id, (string) $request->request->get('author', ''), (string) $request->request->get('body', ''));
+            $postId = $this->staff->reply($context->storeId, $id, (string) $request->request->get('author', ''), (string) $request->request->get('body', ''));
+            try { $this->notifications->notifyPublishedReply($context->storeId,$postId); } catch (Throwable) { /* Keep moderation independent from delivery. */ }
             $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('admin.forum.flash.reply_added'));
         } catch (\DomainException $e) {
             $this->addFlash('error', $e->getMessage());

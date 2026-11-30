@@ -33,6 +33,7 @@ final class ForumController extends AbstractController
         private readonly ForumMediaService $media,
         private readonly ForumPollService $polls,
         private readonly ForumNotificationService $notifications,
+        private readonly \Commerce\Modules\Forum\Application\ForumInboxService $inbox,
         private readonly \Commerce\Modules\Forum\Application\ForumStaffService $staff,
         private readonly ForumAccessPolicy $accessPolicy,
         private readonly ForumProfileService $profiles,
@@ -90,11 +91,53 @@ final class ForumController extends AbstractController
             'is_forum_member' => $customerId !== null,
             'overview' => $this->engagement->overview($context->storeId),
             'unread_count' => $this->presence($context->storeId),
+            'notification_count' => $customerId !== null ? $this->inbox->count($context->storeId,$customerId) : 0,
             'seo_head' => [
                 'canonical' => $canonical,
                 'robots' => $view === 'categories' ? 'index,follow,max-image-preview:large' : 'noindex,follow',
             ],
         ]);
+    }
+
+    #[Route('/forum/notifications', name: 'storefront_forum_notifications', methods: ['GET'], priority: 310)]
+    public function notifications(Request $request): Response
+    {
+        $context = $this->contexts->resolve($request);
+        $user = $this->requireCustomer();
+        $page = max(1,min(1000,$request->query->getInt('page',1)));
+        $items = $this->inbox->list($context->storeId,$user->id(),$page);
+        $response = $this->render('@storefront/forum/notifications.html.twig', [
+            'page_title' => \Commerce\Core\I18n\CanonicalUiText::get('forum_notifications'),
+            'store_name' => $context->storeName,
+            'items' => array_slice($items,0,30),
+            'page' => $page,
+            'has_more' => count($items)>30 && $page<1000,
+            'seo_head' => ['robots'=>'noindex,nofollow'],
+        ]);
+        $response->headers->set('Cache-Control','private, no-store');
+        return $response;
+    }
+
+    #[Route('/forum/notifications/count', name: 'storefront_forum_notifications_count', methods: ['GET'], priority: 310)]
+    public function notificationCount(Request $request): Response
+    {
+        $context = $this->contexts->resolve($request);
+        $user = $this->requireCustomer();
+        $response = $this->json(['notifications'=>$this->inbox->count($context->storeId,$user->id()),'unread'=>$this->community->unreadCount($context->storeId,$user->id())]);
+        $response->headers->set('Cache-Control','private, no-store');
+        return $response;
+    }
+
+    #[Route('/forum/notifications/read-all', name: 'storefront_forum_notifications_read_all', methods: ['POST'], priority: 310)]
+    public function notificationsReadAll(Request $request): Response
+    {
+        $context = $this->contexts->resolve($request);
+        $user = $this->requireCustomer();
+        if (!$this->isCsrfTokenValid('forum_notifications_read_all',(string)$request->request->get('_csrf_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $this->inbox->readAll($context->storeId,$user->id());
+        return $this->redirectToRoute('storefront_forum_notifications',[],303);
     }
 
     #[Route('/forum/bookmarks', name: 'storefront_forum_bookmarks', methods: ['GET'], priority: 310)]
@@ -185,6 +228,7 @@ final class ForumController extends AbstractController
             'sort' => $sort,
             'topics' => $this->forum->topics((int) $board['id'], $page, 30, $customerId, $sort),
             'unread_count' => $customerId !== null ? $this->community->unreadCount($context->storeId, $customerId) : 0,
+            'notification_count' => $customerId !== null ? $this->inbox->count($context->storeId,$customerId) : 0,
             'forum_nickname' => $customerId !== null ? $this->profiles->nickname($context->storeId, $customerId) : null,
             'current_customer_id' => $customerId,
             'compose_on_load' => $customerId !== null && $request->query->getBoolean('compose'),
@@ -248,6 +292,7 @@ final class ForumController extends AbstractController
             }
             $this->rememberSessionPost($request);
             if ($this->forum->isPostPublished($firstPostId)) {
+                try { $this->notifications->notifyPublishedReply($context->storeId,$firstPostId); } catch (Throwable) { /* Publication must not fail on notification delivery. */ }
                 $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('forum.runtime.topic_published'));
                 $created = $this->forum->topic($context->storeId, $topicId);
                 if (is_array($created)) {
@@ -282,14 +327,32 @@ final class ForumController extends AbstractController
         $posts = $this->forum->posts($context->storeId, $id, $page, $pageSize, $customerId);
         $this->presence($context->storeId);
         $cards = $this->engagement->memberCards($context->storeId, array_map(static fn (array $p): int => (int) ($p['customer_id'] ?? 0), $posts));
+        $unreadPosts = [];
         if ($customerId !== null) {
-            $this->community->markRead($context->storeId, $id, $customerId);
+            $read = $this->community->readState($context->storeId,$id,$customerId);
+            $visibleIds = [];
+            foreach ($posts as $post) {
+                if ($post['status'] !== 'published') {
+                    continue;
+                }
+                $visibleIds[] = (int)$post['id'];
+                if ((int)($post['customer_id'] ?? 0) !== $customerId && ($read === null || (string)($post['published_at'] ?? $post['created_at']) > (string)$read['read_at'])) {
+                    $unreadPosts[] = (int)$post['id'];
+                }
+            }
+            $this->inbox->readPosts($context->storeId,$customerId,$visibleIds);
+            if ($page === $pages) {
+                $this->community->markRead($context->storeId, $id, $customerId);
+            }
         }
         return $this->render('@storefront/forum/topic.html.twig', [
             'page_title' => (string) $topic['title'],
             'store_name' => $context->storeName,
             'topic' => $topic,
             'posts' => $posts,
+            'unread_posts' => $unreadPosts,
+            'unread_count' => $customerId !== null ? $this->community->unreadCount($context->storeId,$customerId) : 0,
+            'notification_count' => $customerId !== null ? $this->inbox->count($context->storeId,$customerId) : 0,
             'bookmarked_posts' => $customerId !== null ? $this->bookmarks->forTopic($context->storeId, $customerId, $id) : [],
             'related_topics' => array_slice(array_values(array_filter($this->forum->feed($context->storeId, 'latest', 1, $customerId, (int) $topic['board_id'])['topics'], static fn (array $item): bool => (int) $item['id'] !== $id)), 0, 5),
             'cards' => $cards,
@@ -350,6 +413,7 @@ final class ForumController extends AbstractController
                 $user->id(),
                 $this->profiles->nickname($context->storeId, $user->id()),
                 (string) $request->request->get('body', ''),
+                $request->request->getInt('reply_to_post_id') ?: null,
             );
             $this->saveUploads($request, $postId, $user->id());
             $this->rememberSessionPost($request);

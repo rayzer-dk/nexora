@@ -1755,4 +1755,12 @@ return [
     'forum_tb_highlight' => 'Виділити маркером',
     'forum_tb_note' => 'Примітка',
     'forum_tb_ordered' => 'Нумерований список',
+    'forum_notifications' => 'Сповіщення',
+    'forum_notifications_intro' => 'Відповіді, згадки та нові дописи у підписках.',
+    'forum_notifications_empty' => 'Нових сповіщень немає',
+    'forum_notifications_read_all' => 'Позначити всі прочитаними',
+    'forum_notification_following' => 'Новий допис у підписці',
+    'forum_notification_reply' => 'Відповідь у вашій темі',
+    'forum_notification_quote' => 'Відповідь на ваш допис',
+    'forum_notification_mention' => 'Згадка про вас',
 ];

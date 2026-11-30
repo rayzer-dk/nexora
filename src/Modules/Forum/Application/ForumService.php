@@ -337,7 +337,7 @@ final readonly class ForumService
         return (int) $this->connection->fetchOne('SELECT MIN(id) FROM mc_forum_post WHERE topic_id=?', [$topicId]);
     }
 
-    public function createReply(int $storeId, int $topicId, int $customerId, string $author, string $body): int
+    public function createReply(int $storeId, int $topicId, int $customerId, string $author, string $body, ?int $replyTo = null): int
     {
         $author = $this->plain($author, 120, \Commerce\Core\I18n\CanonicalUiText::get('php.modules.customer.application.customerregistrationservice.vkazhit_imia'));
         $body = $this->body($body);
@@ -350,6 +350,9 @@ final readonly class ForumService
         }
         $this->guardPosting($storeId, $customerId, $body, false);
         $this->guardSlowMode($topicId, $customerId, (int) ($topic['slow_mode_seconds'] ?? 0));
+        if ($replyTo !== null && !$this->connection->fetchOne("SELECT id FROM mc_forum_post WHERE id=? AND topic_id=? AND status='published'", [$replyTo,$topicId])) {
+            $replyTo = null;
+        }
         $now = $this->now();
         $live = $this->autoPublish($storeId, $customerId, $body, false);
         $this->connection->insert('mc_forum_post', [
@@ -359,6 +362,7 @@ final readonly class ForumService
             'author_name' => $author,
             'body_text' => $body,
             'status' => $live ? 'published' : 'pending',
+            'reply_to_post_id' => $replyTo,
             'created_at' => $now,
             'updated_at' => $now,
             'published_at' => $live ? $now : null,

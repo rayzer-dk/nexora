@@ -174,6 +174,29 @@ function initForumToolbar() {
   });
 }
 
+function initForumNotifications() {
+  const bar = q('[data-forum-notification-bar]');
+  if (!bar) return;
+  let busy = false;
+  const refresh = async () => {
+    if (document.hidden || busy) return;
+    busy = true;
+    try {
+      const response = await fetch(bar.dataset.countUrl,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+      if (!response.ok) return;
+      const data = await response.json();
+      for (const [name,key] of [['notification','notifications'],['unread','unread']]) {
+        const counter = q('[data-forum-' + name + '-count]',bar);
+        if (counter && Number.isInteger(data[key]) && data[key] >= 0) counter.textContent = String(data[key]);
+      }
+    } catch (_) { /* Retry on the next visible interval. */ }
+    finally { busy = false; }
+  };
+  const timer = window.setInterval(refresh,60000);
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('pagehide',()=>window.clearInterval(timer),{once:true});
+}
+
 function initForumCompose() {
   const modal = q('[data-forum-compose]');
   if (!modal) return;
@@ -229,6 +252,8 @@ function initForumCompose() {
     button.addEventListener('click', () => {
       const textarea = q('textarea[name="body"]', modal);
       if (!textarea) return;
+      const replyTo = q('input[name="reply_to_post_id"]', modal);
+      if (replyTo) replyTo.value = button.dataset.forumQuoteId || '0';
       const author = String(button.dataset.forumQuoteAuthor || '').trim();
       const body = String(button.dataset.forumQuoteBody || '').trim().replace(/\r\n?/g, '\n');
       const quoted = body.split('\n').map((line) => `> ${line}`).join('\n');
@@ -481,6 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
   try { initStoreNotices(); } catch (_) {}
   try { initAjaxForms(); } catch (_) {}
   try { initForumCompose(); } catch (_) {}
+  try { initForumNotifications(); } catch (_) {}
   try { initForumToolbar(); } catch (_) {}
   try { initLiveSearch(); } catch (_) {}
   try { initMobileNavigation(); } catch (_) {}

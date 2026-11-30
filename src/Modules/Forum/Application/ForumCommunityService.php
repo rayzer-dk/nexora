@@ -88,6 +88,13 @@ final readonly class ForumCommunityService
         );
     }
 
+    /** @return array<string,mixed>|null */
+    public function readState(int $storeId, int $topicId, int $customerId): ?array
+    {
+        $row = $this->connection->fetchAssociative('SELECT r.last_read_post_id,r.read_at FROM mc_forum_topic_read r JOIN mc_forum_topic t ON t.id=r.topic_id JOIN mc_forum_board b ON b.id=t.board_id WHERE b.store_id=? AND t.id=? AND r.customer_id=?', [$storeId,$topicId,$customerId]);
+        return is_array($row) ? $row : null;
+    }
+
     public function markRead(int $storeId, int $topicId, int $customerId): void
     {
         $this->assertTopicInStore($storeId, $topicId);

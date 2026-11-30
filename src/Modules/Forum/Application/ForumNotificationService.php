@@ -17,11 +17,13 @@ final readonly class ForumNotificationService
         private NotificationOutbox $notifications,
         private StorefrontUiTranslator $translator,
         private string $publicBaseUrl,
+        private ForumInboxService $inbox,
     ) {
     }
 
     public function notifyPublishedReply(int $storeId, int $postId): void
     {
+        $this->inbox->publish($storeId, $postId);
         $post = $this->connection->fetchAssociative(
             "SELECT p.id,p.customer_id,p.body_text,t.id AS topic_id,t.title,t.slug,b.slug AS board_slug
              FROM mc_forum_post p

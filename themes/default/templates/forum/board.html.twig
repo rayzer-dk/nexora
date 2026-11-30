@@ -26,6 +26,7 @@
         {% if app.user and unread_count|default(0) > 0 %}<a class="fx-muted" href="{{ path('storefront_forum_following') }}">{{ ui_icon('star', 14) }} {{ ui_text('forum_favorites') }} · {{ unread_count }}</a>{% endif %}
     </div>
 
+    {% include '@storefront/forum/_notifications_bar.html.twig' %}
     <div class="fx-topics" data-forum-feed>
         {% for topic in topics %}
             {% include '@storefront/forum/_topic_row.html.twig' with {topic: topic} only %}

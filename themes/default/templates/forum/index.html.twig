@@ -9,6 +9,7 @@
         {% if not is_forum_member %}<a class="button button--primary" href="{{ path('customer_login') }}">{{ ui_text('forum_sign_in_post') }}</a>{% else %}
         <details class="fx-hub-create"><summary class="button button--primary">{{ ui_icon('plus',16) }} {{ ui_text('create_topic') }}</summary><div class="fx-panel">{% for category in boards %}<a href="{{ path('storefront_forum_board',{slug:category.slug,compose:1}) }}">{{ category.name }}</a>{% else %}<p>{{ ui_text('no_forum_sections') }}</p>{% endfor %}</div></details>{% endif %}
     </header>
+    {% include '@storefront/forum/_notifications_bar.html.twig' %}
     <div class="fx-hub-grid">
         <aside class="fx-hub-nav">
             <nav class="fx-panel fx-hub-links" aria-label="{{ ui_text('navigation') }}">
