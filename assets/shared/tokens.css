@@ -133,6 +133,7 @@
   --mc-z-dropdown: 40;
   --mc-z-overlay: 60;
   --mc-z-modal: 80;
+  --mc-z-modal-raised: 81;
   --mc-z-toast: 100;
 
   /* Layout. */

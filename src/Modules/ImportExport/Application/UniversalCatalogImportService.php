@@ -162,7 +162,7 @@ final readonly class UniversalCatalogImportService
     {
         if ($policy === 'all') return null;
         if ($policy === 'create_only') return [];
-        if ($policy !== 'selected') return null;
+        if ($policy !== 'selected') return [];
         $allowed=['name','price','currency','stock_quantity','unit_code','gtin','mpn','brand_id','brand','category_ids','short_description','description','status','translations'];
         return array_values(array_intersect($allowed,array_filter($fields,'is_string')));
     }
