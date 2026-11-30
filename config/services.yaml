@@ -878,6 +878,10 @@ services:
     Commerce\Modules\Search\Contract\SearchCandidateProviderInterface:
         alias: Commerce\Modules\Search\Infrastructure\ExtensionAwareSearchCandidateProvider
 
+    Commerce\Modules\Storefront\Infrastructure\CatalogQueryMemo:
+        arguments:
+            $cache: '@cache.storefront'
+
     Commerce\Modules\Storefront\Infrastructure\CachedStorefrontCatalogQuery:
         arguments:
             $cache: '@cache.storefront'

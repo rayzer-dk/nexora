@@ -28,6 +28,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         private ?\Commerce\Modules\Catalog\Application\ImageAltService $imageAlt = null,
         private ?CategoryProductPath $categoryPaths = null,
         private ?\Commerce\Modules\Seo\Application\SeoSettings $seoSettings = null,
+        private ?CatalogQueryMemo $queryMemo = null,
     ) {
     }
 
@@ -297,26 +298,27 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
             $context->currency,
         ];
         $count = 0;
+        // Do not memoize result membership for live stock, price ranges or rating filters.
+        $memoEligible = !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null && $filter->minRating === 0;
         if ($includeTotal) {
             if (!$requiresJoinedSearch && !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null) {
                 // Without a price filter, eligibility needs only an existing price, not its winning row.
                 $countWhere = implode(' AND ', array_filter($conditions, static fn (string $condition): bool => $condition !== 'pr.amount_minor IS NOT NULL'));
-                $count = (int) $this->connection->fetchOne(
-                    "SELECT COUNT(*) FROM mc_product p
+                $countSql = "SELECT COUNT(*) FROM mc_product p
                      JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?
                      JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=?
                      JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=? AND pt.locale=?
                      WHERE EXISTS (SELECT 1 FROM mc_product_variant v JOIN mc_price px FORCE INDEX (idx_price_context) ON {$pricePredicate}
                          WHERE v.product_id=p.id AND v.status='active' AND v.sort_order=0)
-                     AND {$countWhere}",
-                    [...$baseParams, ...$filterParams],
-                );
+                     AND {$countWhere}";
             } else {
-                $count = (int) $this->connection->fetchOne(
-                    "SELECT COUNT(DISTINCT p.id) {$baseJoins} WHERE {$where}",
-                    [...$baseParams, ...$filterParams],
-                );
+                $countSql = "SELECT COUNT(DISTINCT p.id) {$baseJoins} WHERE {$where}";
             }
+            $countParams = [...$baseParams, ...$filterParams];
+            $loadCount = fn (): int => (int) $this->connection->fetchOne($countSql, $countParams);
+            $count = $memoEligible && $this->queryMemo !== null
+                ? $this->queryMemo->remember($countSql, $countParams, $loadCount)
+                : $loadCount();
         }
 
         $orderParams = [];
@@ -430,7 +432,12 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
                 . " {$popularJoin}
                 JOIN mc_seo_route sr ON sr.store_id=? AND sr.locale=? AND sr.entity_type='product' AND sr.entity_public_id=p.public_id
                 WHERE {$candidateWhere} ORDER BY {$orderBy} LIMIT {$limit} OFFSET {$offset}";
-            $pageIds = array_map('intval', $this->connection->fetchFirstColumn($candidateSql, $candidateParams));
+            $loadPageIds = fn (): array => array_map('intval', $this->connection->fetchFirstColumn($candidateSql, $candidateParams));
+            // Only cache stable ordering. Never cache price/stock-dependent ranking or popular sales.
+            $memoOrder = $filter->sort === ProductCatalogFilter::SORT_NEWEST && !str_contains($orderBy, 'pr.amount_minor');
+            $pageIds = $memoEligible && $memoOrder && $this->queryMemo !== null
+                ? $this->queryMemo->remember($candidateSql, $candidateParams, $loadPageIds)
+                : $loadPageIds();
             if ($pageIds === []) {
                 return ['items' => [], 'total' => $count, 'page' => $page, 'pages' => max(1, (int) ceil($count / $limit))];
             }

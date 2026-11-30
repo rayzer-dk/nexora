@@ -75,7 +75,12 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
         run: |
-          composer install --no-interaction --prefer-dist --no-progress
+          # Transient registry/network failures must not abort the browser suite without a retry.
+          for attempt in 1 2 3; do
+            if composer install --no-interaction --prefer-dist --no-progress; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build:production
 
