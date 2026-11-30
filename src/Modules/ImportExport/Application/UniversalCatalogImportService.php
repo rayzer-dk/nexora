@@ -80,7 +80,7 @@ final readonly class UniversalCatalogImportService
     }
 
     /** @param array<string,string> $mapping @return array<string,mixed> */
-    public function process(string $token, array $mapping, int $storeId, int $marketId, string $locale, bool $apply, int $offset = 0, ?int $limit = null): array
+    public function process(string $token, array $mapping, int $storeId, int $marketId, string $locale, bool $apply, int $offset = 0, ?int $limit = null, bool $background = false): array
     {
         if (preg_match('/^[a-f0-9]{40}$/D', $token)!==1) throw new \DomainException(CanonicalUiText::get('import.universal.error.token'));
         $dir=rtrim($this->projectDir,'/\\').'/var/import-staging';
@@ -89,7 +89,8 @@ final readonly class UniversalCatalogImportService
         $meta=json_decode((string)file_get_contents($metaPath),true,16,JSON_THROW_ON_ERROR);
         if ((int) ($meta['store_id'] ?? 0) !== $storeId) throw new \DomainException(CanonicalUiText::get('import.universal.error.token'));
         $format=(string)($meta['format']??'');if(!in_array($format,['csv','xlsx'],true))throw new \DomainException(CanonicalUiText::get('import.universal.error.format'));$path=$dir.'/'.$token.'.'.$format;
-        if(!is_file($path)||filemtime($path)<time()-7200)throw new \DomainException(CanonicalUiText::get('import.universal.error.session_expired'));
+        if (!$background && is_file($dir.'/'.$token.'.job.json')) throw new \DomainException(CanonicalUiText::get('import.universal.error.queued'));
+        if(!is_file($path)||(!$background && filemtime($path)<time()-7200))throw new \DomainException(CanonicalUiText::get('import.universal.error.session_expired'));
         $clean=[];foreach($mapping as $target=>$source){if(in_array($target,self::TARGET_FIELDS,true)&&is_string($source)&&$source!=='')$clean[$target]=$source;}
         foreach(['sku','price'] as $required){if(!isset($clean[$required]))throw new \DomainException(CanonicalUiText::get('import.universal.error.required_mapping', ['field' => $required]));}
         $offset = max(0, $offset);
@@ -139,7 +140,7 @@ final readonly class UniversalCatalogImportService
             }
             $result['sampled']=!$apply && !$lastStep;$result['total']=$totalRows;$result['offset']=max(0,$offset);$result['step']=count($rows);$result['done']=$lastStep;
             return $result;
-        } finally {@unlink($tmp);}
+        } finally {@unlink($tmp);if($apply&&$lastStep&&!$background){@unlink($path);@unlink($metaPath);}}
     }
 
     /** @return list<list<string>> */
