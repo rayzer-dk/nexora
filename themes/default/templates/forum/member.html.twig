@@ -18,9 +18,19 @@
         </div>
     </header>
 
-    <section class="fx-panel" data-forum-karma><h2>{{ ui_text('forum_karma') }} · {{ member.karma.reputation }}</h2><div class="fx-meta"><span class="fx-tag">{{ ui_text('forum_rank_' ~ member.karma.rank) }}</span><span>{{ ui_text('forum_karma_xp') }} {{ member.karma.points }}</span><span>{{ ui_text('forum_karma_days') }} {{ member.karma.days }}</span><span>{{ ui_text('forum_karma_solutions') }} {{ member.karma.solutions }}</span></div>
-    <p>{{ member.karma.next_rank ? ui_text('forum_karma_next') ~ ': ' ~ ui_text('forum_rank_' ~ member.karma.next_rank) : ui_text('forum_karma_max') }}</p><progress value="{{ member.karma.progress }}" max="100" aria-label="{{ ui_text('forum_karma_xp') }}">{{ member.karma.progress }}%</progress>
-    <h3>{{ ui_text('forum_badges') }}</h3><div class="fx-tag-cloud">{% for badge in member.karma.badges %}<span class="fx-tag">{{ ui_icon('award',16) }} {{ ui_text('forum_badge_' ~ badge) }}</span>{% else %}<span class="fx-muted">{{ ui_text('forum_badges_empty') }}</span>{% endfor %}</div></section>
+    <section class="fx-panel" data-forum-karma>
+        <h2>{{ ui_text('forum_karma') }} · <span data-forum-karma-score>{{ member.karma.reputation }}</span></h2>
+        {% if can_give_karma %}
+            <form method="post" action="{{ path('storefront_forum_member_karma',{id:member.customer_id}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_karma_' ~ member.customer_id) }}">
+                <button type="submit" class="button button--secondary" data-forum-karma-give>{{ ui_icon('plus',16) }} {{ ui_text('forum_karma') }}</button>
+            </form>
+        {% endif %}
+    </section>
+    <section class="fx-panel">
+        <div class="fx-meta"><span class="fx-tag">{{ ui_text('forum_rank_' ~ member.karma.rank) }}</span><span>{{ ui_text('forum_karma_days') }} {{ member.karma.days }}</span><span>{{ ui_text('forum_karma_solutions') }} {{ member.karma.solutions }}</span></div>
+        <h3>{{ ui_text('forum_badges') }}</h3><div class="fx-tag-cloud">{% for badge in member.karma.badges %}<span class="fx-tag">{{ ui_icon('award',16) }} {{ ui_text('forum_badge_' ~ badge) }}</span>{% else %}<span class="fx-muted">{{ ui_text('forum_badges_empty') }}</span>{% endfor %}</div>
+    </section>
     {% if can_message %}
         <details class="forum-compose-inline">
             <summary class="button button--primary">{{ ui_text('forum_private_message') }}</summary>
