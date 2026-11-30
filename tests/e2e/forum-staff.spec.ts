@@ -65,13 +65,14 @@ test('the shop team writes, hides and deletes forum content, bans members and se
 
     await page.goto(publicPath!, { waitUntil: 'domcontentloaded' });
     const topicUrl = page.url();
+    // Resolve cookie consent before the modal backdrop prevents interaction with the page.
+    const consent = page.locator('[data-commerce-consent] [data-consent-accept-all]');
+    if (await consent.isVisible()) await consent.click();
     await page.locator('[data-forum-compose-open]').click();
     const dialog = page.locator('[data-forum-compose]');
     await expect(dialog).toBeVisible();
     await dialog.locator('textarea[name="body"]').fill(reply);
     await page.waitForTimeout(1500); // the anti-spam guard rejects forms sent less than a second after they were shown
-    const consent = page.locator('[data-commerce-consent] button').last();
-    if (await consent.isVisible()) await consent.click();
     await Promise.all([page.waitForLoadState('domcontentloaded'), dialog.locator('button[type="submit"]').last().click()]);
     await expect(page.locator('.fx-post', { hasText: reply })).toBeVisible();
 
