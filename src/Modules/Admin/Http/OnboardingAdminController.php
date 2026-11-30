@@ -24,6 +24,7 @@ final class OnboardingAdminController extends AbstractController
         private readonly Connection $db,
         private readonly PaymentProviderRegistry $payments,
         private readonly AdminMfaService $mfa,
+        private readonly \Commerce\Modules\Appearance\Infrastructure\StorefrontPresentationSettings $appearance,
     ) {
     }
 
@@ -34,7 +35,21 @@ final class OnboardingAdminController extends AbstractController
         $steps = $this->steps($this->contexts->resolve($request)->storeId, $user instanceof AdminUser ? $user->id : 0);
         $done = count(array_filter($steps, static fn (array $s): bool => $s['done']));
 
+        $keys = array_column($steps, 'key');
+        $selected = array_search((string) $request->query->get('step', ''), $keys, true);
+        if ($selected === false) {
+            $selected = 0;
+            foreach ($steps as $index => $step) {
+                if (!$step['done']) {
+                    $selected = $index;
+                    break;
+                }
+            }
+        }
         return $this->render('@storefront/admin/onboarding.html.twig', [
+            'active' => $steps[$selected],
+            'previous_step' => $keys[$selected - 1] ?? null,
+            'next_step' => $keys[$selected + 1] ?? null,
             'steps' => $steps,
             'done' => $done,
             'total' => count($steps),
@@ -47,7 +62,11 @@ final class OnboardingAdminController extends AbstractController
     {
         $count = fn (string $sql, array $params = []): int => $this->scalar($sql, $params);
 
+        $brand = $this->appearance->getRaw($storeId)['brand'] ?? [];
         return [
+            ['key' => 'identity', 'icon' => 'store', 'url' => '/admin/system/store', 'done' => $count("SELECT COUNT(*) FROM mc_store s JOIN mc_store_profile p ON p.store_id=s.id WHERE s.id=? AND TRIM(COALESCE(s.name,''))<>'' AND TRIM(COALESCE(p.email,''))<>'' AND TRIM(COALESCE(p.phone,''))<>''", [$storeId]) > 0],
+            ['key' => 'appearance', 'icon' => 'palette', 'url' => '/admin/appearance/storefront', 'done' => trim((string) ($brand['logo'] ?? '')) !== ''],
+            ['key' => 'localization', 'icon' => 'languages', 'url' => '/admin/system/localization', 'done' => $count('SELECT COUNT(*) FROM mc_store_locale WHERE store_id=? AND enabled=1 AND is_default=1', [$storeId]) === 1],
             ['key' => 'products', 'icon' => 'package', 'url' => '/admin/catalog/products', 'done' => $count("SELECT COUNT(*) FROM mc_store_product sp JOIN mc_product p ON p.id=sp.product_id WHERE sp.store_id=? AND p.status='published'", [$storeId]) > 0],
             ['key' => 'shipping', 'icon' => 'truck', 'url' => '/admin/shipments/countries', 'done' => $count('SELECT COUNT(*) FROM mc_shipping_country WHERE store_id=? AND enabled=1', [$storeId]) > 0],
             ['key' => 'payment', 'icon' => 'wallet', 'url' => '/admin/system/integrations', 'done' => count($this->payments->enabledMethods()) > 0],

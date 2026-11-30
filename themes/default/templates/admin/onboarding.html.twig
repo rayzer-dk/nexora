@@ -3,8 +3,27 @@
 <section class="admin-panel onboarding" data-onboarding>
 <div class="onboarding__progress"><strong>{{ done }} / {{ total }}</strong><progress class="onboarding-bar" max="{{ total }}" value="{{ done }}"></progress><small>{{ percent }}%</small></div>
 {% if done == total %}<div class="admin-notice is-success">{{ ui_text('admin.onboarding.complete') }}</div>{% endif %}
+<section class="admin-panel" data-onboarding-active>
+  <h2>{{ ui_text('admin.onboarding.step.' ~ active.key) }}</h2>
+  <p>{{ ui_text('admin.onboarding.step.' ~ active.key ~ '_hint') }}</p>
+  <div class="admin-inline-actions">
+    <a class="admin-button is-primary" href="{{ active.url }}">{{ ui_text('admin.onboarding.open') }}{{ ui_icon('arrow-right', 16) }}</a>
+    {% if active.key == 'products' %}
+      <a class="admin-button" href="{{ path('admin_catalog_product_quick') }}">{{ ui_icon('plus', 16) }}{{ ui_text('admin.quick_add.button') }}</a>
+      <a class="admin-button" href="{{ path('admin_system_migration') }}">{{ ui_icon('download', 16) }}{{ ui_text('admin.onboarding.import') }}</a>
+    {% elseif active.key == 'identity' %}
+      <a class="admin-button" href="{{ path('admin_system_storefront_contacts') }}">{{ ui_text('admin.onboarding.contacts') }}</a>
+    {% elseif active.key == 'order' %}
+      <a class="admin-button" href="/" target="_blank" rel="noopener">{{ ui_text('admin.onboarding.preview') }}</a>
+    {% endif %}
+  </div>
+  <div class="admin-form-actions">
+    {% if previous_step %}<a class="admin-button" href="{{ path('admin_onboarding', {step:previous_step}) }}">{{ ui_icon('arrow-left', 16) }}{{ ui_text('admin.onboarding.previous') }}</a>{% endif %}
+    {% if next_step %}<a class="admin-button" href="{{ path('admin_onboarding', {step:next_step}) }}">{{ ui_text('admin.onboarding.next') }}{{ ui_icon('arrow-right', 16) }}</a>{% endif %}
+  </div>
+</section>
 <ol class="onboarding__steps">
-{% for s in steps %}<li class="onboarding__step{{ s.done ? ' is-done' : '' }}" data-step="{{ s.key }}" data-done="{{ s.done ? '1' : '0' }}"><span class="onboarding__icon">{{ ui_icon(s.done ? 'check' : s.icon, 18) }}</span><div><h2>{{ ui_text('admin.onboarding.step.' ~ s.key) }}</h2><p>{{ ui_text('admin.onboarding.step.' ~ s.key ~ '_hint') }}</p></div><a class="admin-button{{ s.done ? '' : ' is-primary' }}" href="{{ s.url }}">{{ s.done ? ui_text('admin.onboarding.review') : ui_text('admin.onboarding.open') }}{{ ui_icon('arrow-right', 16) }}</a></li>{% endfor %}
+{% for s in steps %}<li class="onboarding__step{{ s.done ? ' is-done' : '' }}" data-step="{{ s.key }}" data-done="{{ s.done ? '1' : '0' }}"><span class="onboarding__icon">{{ ui_icon(s.done ? 'check' : s.icon, 18) }}</span><div><h2>{{ ui_text('admin.onboarding.step.' ~ s.key) }}</h2><p>{{ ui_text('admin.onboarding.step.' ~ s.key ~ '_hint') }}</p></div><a class="admin-button{{ s.done ? '' : ' is-primary' }}" href="{{ path('admin_onboarding', {step:s.key}) }}"{{ s.key == active.key ? ' aria-current="step"'|raw : '' }}>{{ s.done ? ui_text('admin.onboarding.review') : ui_text('admin.onboarding.open') }}{{ ui_icon('arrow-right', 16) }}</a></li>{% endfor %}
 </ol>
 </section>
 {{ shell.end() }}
