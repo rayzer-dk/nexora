@@ -33,6 +33,8 @@ final class LocalePrefixSubscriber implements EventSubscriberInterface
         private readonly LocalePrefixes $prefixes,
         private readonly RouterInterface $router,
         private readonly Connection $connection,
+        private readonly CategoryProductPath $categoryPaths,
+        private readonly \Commerce\Modules\Seo\Application\SeoSettings $seoSettings,
     ) {
     }
 
@@ -200,6 +202,9 @@ final class LocalePrefixSubscriber implements EventSubscriberInterface
                     'SELECT entity_type,entity_public_id FROM mc_seo_route WHERE store_id=? AND path_hash=? ORDER BY (locale=?) DESC LIMIT 1',
                     [$storeId, hash('sha256', $path, true), (string) ($request->attributes->get('_locale_prefix_locale') ?: $map['default'])],
                 );
+                if (!is_array($entity) && $request->attributes->get('_seo_entity_type') === 'product' && is_string($request->attributes->get('_seo_entity_public_id'))) {
+                    $entity = ['entity_type' => 'product', 'entity_public_id' => \Symfony\Component\Uid\Uuid::fromString($request->attributes->get('_seo_entity_public_id'))->toBinary()];
+                }
                 $rows = is_array($entity) ? $this->connection->fetchAllAssociative(
                     'SELECT locale,path,indexable FROM mc_seo_route WHERE store_id=? AND entity_type=? AND entity_public_id=?',
                     [$storeId, $entity['entity_type'], $entity['entity_public_id']],
@@ -207,7 +212,12 @@ final class LocalePrefixSubscriber implements EventSubscriberInterface
             } catch (\Throwable) {
                 return $html;
             }
+            $productId = is_array($entity) && $entity['entity_type'] === 'product' && $this->seoSettings->categoryPathInProductUrl($storeId)
+                ? (int) $this->connection->fetchOne('SELECT id FROM mc_product WHERE public_id=?', [$entity['entity_public_id']]) : 0;
             foreach ($rows as $row) {
+                if ($productId > 0) {
+                    $row['path'] = $this->categoryPaths->canonicalPath($storeId, (string) $row['locale'], $productId, (string) $row['path']);
+                }
                 $locale = (string) $row['locale'];
                 if ($locale !== $map['default'] && !isset($map['prefixes'][$locale])) {
                     continue;

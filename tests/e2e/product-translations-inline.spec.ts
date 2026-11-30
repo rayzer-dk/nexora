@@ -203,9 +203,11 @@ test('quick product creation keeps localized names and one shared price and stoc
   await expect(page.locator('[data-primary-category-select]')).toHaveValue(primary);
   const originalUrl = page.url();
   const originalSku = await page.locator('input[name="sku"]').inputValue();
+  await page.goto('/admin/catalog/products?search=' + encodeURIComponent(originalSku), { waitUntil: 'domcontentloaded' });
+  const originalRow = page.locator('tr', { hasText: originalSku }).first();
   await Promise.all([
     page.waitForURL(url => url.href !== originalUrl && /\/admin\/catalog\/products\/[^/]+\/edit/.test(url.pathname)),
-    page.locator('button[form="product-duplicate-form"]').click(),
+    originalRow.locator('button[form^="dup-"]').click(),
   ]);
   await expectNoServerError(page);
   expect(await page.locator('input[name="sku"]').inputValue()).not.toBe(originalSku);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoServerError, loginAdmin } from './helpers';
 
-// Release 3.45.0: main category of a product, optional category path in product addresses (the flat address stays
+// Release 3.45.0: main category of a product, optional category path in product addresses (the primary category path is
 // canonical), blog subcategories, and a demo catalogue that is complete in Ukrainian, English and Russian.
 
 test.describe.configure({ mode: 'serial' });
@@ -15,14 +15,15 @@ async function setCategoryPath(page: Page, enabled: boolean): Promise<void> {
   await expect(page.locator('.admin-category-url input[name="category_path"]')).toBeChecked({ checked: enabled });
 }
 
-test('the category path in product addresses is optional, the flat address stays canonical', async ({ page }, testInfo) => {
+test('the category path in product addresses is optional, the primary category path is canonical', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-desktop', 'Mutating setting runs once.');
   test.skip(!process.env.E2E_ADMIN_EMAIL || !process.env.E2E_ADMIN_PASSWORD, 'Admin credentials are required.');
   await loginAdmin(page);
 
-  // Off by default: a path with categories is not a page.
+  // Off by default: a valid historical category path redirects to the flat address.
   const off = await page.request.get('/electronics/phones-tablets/smartphones/smartphones-apple/iphone-5s', { maxRedirects: 0 });
-  expect(off.status()).toBe(404);
+  expect(off.status()).toBe(301);
+  expect(off.headers()['location']).toBe('/iphone-5s');
 
   await setCategoryPath(page, true);
   try {
@@ -34,17 +35,24 @@ test('the category path in product addresses is optional, the flat address stays
     const nested = await page.goto('/electronics/phones-tablets/smartphones/smartphones-apple/iphone-5s', { waitUntil: 'domcontentloaded' });
     expect(nested?.status()).toBe(200);
     await expect(page.locator('h1').first()).toContainText('iPhone 5s');
-    expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toMatch(/^https?:\/\/[^/]+\/iphone-5s$/);
+    expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toMatch(/^https?:\/\/[^/]+\/electronics\/phones-tablets\/smartphones\/smartphones-apple\/iphone-5s$/);
 
-    // A parent path works too, a chain that does not lead to the product does not.
-    expect((await page.request.get('/electronics/phones-tablets/smartphones/iphone-5s', { maxRedirects: 0 })).status()).toBe(200);
+    // Valid shorter and flat paths redirect to the primary path; unrelated chains remain 404.
+    const primary = '/electronics/phones-tablets/smartphones/smartphones-apple/iphone-5s';
+    for (const alias of ['/electronics/phones-tablets/smartphones/iphone-5s', '/iphone-5s']) {
+      const response = await page.request.get(alias, { maxRedirects: 0 });
+      expect(response.status()).toBe(301);
+      expect(response.headers()['location']).toBe(primary);
+    }
+    const sitemap = await (await page.request.get('/sitemaps/default/uk-UA/1.xml')).text();
+    expect(sitemap).toContain(primary + '</loc>');
     expect((await page.request.get('/electronics/smartphones-apple/iphone-5s', { maxRedirects: 0 })).status()).toBe(404);
     expect((await page.request.get('/phones-tablets/smartphones/smartphones-apple/iphone-5s', { maxRedirects: 0 })).status()).toBe(404);
   } finally {
     await setCategoryPath(page, false);
   }
   expect((await page.request.get('/iphone-5s', { maxRedirects: 0 })).status()).toBe(200);
-  expect((await page.request.get('/electronics/phones-tablets/smartphones/smartphones-apple/iphone-5s', { maxRedirects: 0 })).status()).toBe(404);
+  expect((await page.request.get('/electronics/phones-tablets/smartphones/smartphones-apple/iphone-5s', { maxRedirects: 0 })).status()).toBe(301);
 });
 
 test('the main category of a product is chosen explicitly and shown only with two or more categories', async ({ page }, testInfo) => {

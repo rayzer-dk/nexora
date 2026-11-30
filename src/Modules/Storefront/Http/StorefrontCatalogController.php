@@ -151,8 +151,8 @@ final class StorefrontCatalogController extends AbstractController
         }
         $context = $this->contexts->resolve($request);
         $resolved = $this->seo->resolve($context->storeId, $context->locale, $path);
-        if ($resolved->route === null && str_contains($path, '/') && $this->seoSettings->categoryPathInProductUrl($context->storeId)) {
-            // /category/subcategory/product: an alias of the flat product address (which stays canonical).
+        if ($resolved->route === null && str_contains($path, '/')) {
+            // A valid historical category path remains resolvable even when the setting is disabled.
             $nested = $this->categoryPaths->productRoute($context->storeId, $context->locale, $path);
             if ($nested !== null) {
                 $resolved = \Commerce\Modules\Seo\Domain\SeoRouteResolution::canonical($nested);
@@ -175,7 +175,7 @@ final class StorefrontCatalogController extends AbstractController
         if ($resolved->route === null) {
             throw $this->createNotFoundException();
         }
-        if ($resolved->isRedirect()) {
+        if ($resolved->isRedirect() && $resolved->route->entityType !== SeoEntityType::Product) {
             return $this->redirect('/' . ltrim($resolved->route->path, '/'), $resolved->redirectStatus ?? 301);
         }
 
@@ -190,6 +190,9 @@ final class StorefrontCatalogController extends AbstractController
         }
 
         $request->attributes->set('_analytics_page', strtolower($resolved->route->entityType->name));
+        $request->attributes->set('_seo_entity_public_id', $resolved->route->entityPublicId);
+        $request->attributes->set('_seo_entity_type', $resolved->route->entityType->value);
+        $request->attributes->set('_seo_route_path', $resolved->route->path);
 
         return match ($resolved->route->entityType) {
             SeoEntityType::Product => $this->product($request, $context, $resolved->route->entityPublicId),
@@ -211,16 +214,6 @@ final class StorefrontCatalogController extends AbstractController
         $perPage = $this->perPage($request);
         $products = $this->catalog->products($context, (int) $category['id'], $page, $perPage, null, $filter);
         $categoryTrail = $this->catalog->categoryTrail($context, (int) $category['id']);
-        if ($this->seoSettings->categoryPathInProductUrl($context->storeId)) {
-            // With the category path switched on, the product links of a category page carry the path of this category.
-            $prefix = implode('/', array_map(static fn (array $step): string => basename((string) parse_url((string) $step['url'], PHP_URL_PATH)), [...$categoryTrail, ['url' => (string) ($category['url'] ?? '')]]));
-            foreach ($products['items'] as &$item) {
-                if (isset($item['url']) && !str_contains(ltrim((string) $item['url'], '/'), '/')) {
-                    $item['url'] = '/' . $prefix . $item['url'];
-                }
-            }
-            unset($item);
-        }
         if ($page > (int) $products['pages']) {
             throw $this->createNotFoundException();
         }
@@ -421,6 +414,15 @@ final class StorefrontCatalogController extends AbstractController
         if ($product === null) {
             throw $this->createNotFoundException();
         }
+        $flatPath = (string) $request->attributes->get('_seo_route_path', $product['url']);
+        $target = $this->seoSettings->categoryPathInProductUrl($context->storeId)
+            ? $this->categoryPaths->canonicalPath($context->storeId, $context->locale, (int) $product['internal_id'], $flatPath)
+            : '/' . ltrim($flatPath, '/');
+        if (trim(rawurldecode($request->getPathInfo()), '/') !== trim(rawurldecode($target), '/')) {
+            $query = $request->getQueryString();
+            return $this->redirect($target . ($query ? '?' . $query : ''), 301);
+        }
+        $product['url'] = $target;
         $productExtra = $this->productExtras->forStorefront((int) ($product['internal_id'] ?? 0));
         $reviewsEnabled = $this->capabilities->enabled($context->storeId, 'reviews')
             && empty($productExtra['reviews_off']);

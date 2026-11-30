@@ -18,7 +18,7 @@ final class SitemapController extends AbstractController
     public const VISIBLE_ARTICLE=SitemapVisibility::VISIBLE_ARTICLE;
 
     private const PAGE_SIZE=20000;
-    public function __construct(private readonly Connection $db,private readonly string $publicBaseUrl,private readonly SystemPageRouteCatalog $systemPages,private readonly \Commerce\Modules\Security\Bots\BotProtection $bots,private readonly \Commerce\Modules\Storefront\Infrastructure\LocalePrefixes $prefixes,private readonly \Commerce\Modules\Storefront\Application\LandingPageStore $landingPages){}
+    public function __construct(private readonly Connection $db,private readonly string $publicBaseUrl,private readonly SystemPageRouteCatalog $systemPages,private readonly \Commerce\Modules\Security\Bots\BotProtection $bots,private readonly \Commerce\Modules\Storefront\Infrastructure\LocalePrefixes $prefixes,private readonly \Commerce\Modules\Storefront\Application\LandingPageStore $landingPages,private readonly \Commerce\Modules\Storefront\Infrastructure\CategoryProductPath $categoryPaths,private readonly \Commerce\Modules\Seo\Application\SeoSettings $seoSettings){}
 
     #[Route('/robots.txt',name:'public_robots_txt',methods:['GET'])]
     public function robots(): Response
@@ -54,13 +54,22 @@ final class SitemapController extends AbstractController
     public function page(string $storeCode,string $locale,int $page): Response
     {
         if($page<1)throw $this->createNotFoundException();$storeId=(int)$this->db->fetchOne("SELECT id FROM mc_store WHERE code=? AND status='active'",[$storeCode]);if($storeId<1)throw $this->createNotFoundException();$offset=($page-1)*self::PAGE_SIZE;
-        $rows=$this->db->fetchAllAssociative("SELECT sr.entity_type,sr.path,COALESCE(p.updated_at,c.updated_at,b.updated_at,ce.updated_at,sr.updated_at) lastmod
+        $rows=$this->db->fetchAllAssociative("SELECT sr.entity_type,sr.path,p.id AS product_id,COALESCE(p.updated_at,c.updated_at,b.updated_at,ce.updated_at,sr.updated_at) lastmod
             FROM mc_seo_route sr
             LEFT JOIN mc_product p ON sr.entity_type='product' AND p.public_id=sr.entity_public_id
             LEFT JOIN mc_category c ON sr.entity_type='category' AND c.public_id=sr.entity_public_id
             LEFT JOIN mc_brand b ON sr.entity_type='brand' AND b.public_id=sr.entity_public_id
             LEFT JOIN mc_content_entry ce ON sr.entity_type IN ('cms_page','blog_article','landing_page') AND ce.public_id=sr.entity_public_id
             WHERE sr.store_id=? AND sr.locale=? AND sr.indexable=1 AND ".self::VISIBLE_ARTICLE." AND (sr.entity_type<>'product' OR p.id IS NULL OR NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p.id AND pxh.hidden=1)) ORDER BY sr.id LIMIT ".self::PAGE_SIZE.' OFFSET '.$offset,[$storeId,$locale]);
+        if ($this->seoSettings->categoryPathInProductUrl($storeId)) {
+            $prefixes = $this->categoryPaths->primaryPrefixes($storeId, $locale, array_column($rows, 'product_id'));
+            foreach ($rows as &$row) {
+                if ($row['entity_type'] === 'product' && isset($prefixes[(int) $row['product_id']])) {
+                    $row['path'] = $prefixes[(int) $row['product_id']] . '/' . ltrim((string) $row['path'], '/');
+                }
+            }
+            unset($row);
+        }
         if($page===1)$rows=[...$this->systemPageRows($storeId,$locale),...$rows];
         if($rows===[]&&$page>1)throw $this->createNotFoundException();
         $localePrefix=$this->prefixes->prefixOf($storeId,$locale);$xml=new DOMDocument('1.0','UTF-8');$xml->formatOutput=true;$root=$xml->createElement('urlset');$root->setAttribute('xmlns','http://www.sitemaps.org/schemas/sitemap/0.9');$xml->appendChild($root);foreach($rows as $row){$u=$xml->createElement('url');$root->appendChild($u);$this->el($xml,$u,'loc',$this->absolute($localePrefix.'/'.ltrim((string)$row['path'],'/')));if(!empty($row['lastmod']))$this->el($xml,$u,'lastmod',substr((string)$row['lastmod'],0,10));}

@@ -7,8 +7,7 @@ namespace Commerce\Modules\Seo\Application;
 use Doctrine\DBAL\Connection;
 
 /**
- * Per-store SEO options. "Category path in product addresses": a product is also reachable (and linked from category pages)
- * as /electronics/phones/iphone-13; the canonical address of the product stays the flat /iphone-13, so search engines see one page.
+ * Per-store SEO options. When enabled, the primary category chain defines the canonical product address; other valid paths redirect.
  */
 final class SeoSettings
 {

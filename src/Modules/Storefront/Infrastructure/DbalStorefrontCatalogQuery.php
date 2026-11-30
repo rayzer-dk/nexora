@@ -26,6 +26,8 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         private ?\Commerce\Modules\Search\Application\SqlSearchIndex $searchIndex = null,
         private ?\Commerce\Modules\Catalog\Application\ProductAddonService $addons = null,
         private ?\Commerce\Modules\Catalog\Application\ImageAltService $imageAlt = null,
+        private ?CategoryProductPath $categoryPaths = null,
+        private ?\Commerce\Modules\Seo\Application\SeoSettings $seoSettings = null,
     ) {
     }
 
@@ -444,6 +446,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         ];
         $rows = $this->connection->fetchAllAssociative($sql, $queryParams);
         $items = $this->badges->decorate(array_map(fn(array $r): array => $this->productCardRow($r, $context), $rows), $context->storeId, $context->locale);
+        $items = $this->canonicalCardUrls($items, $context);
         if (!$includeTotal) { $count = count($items); }
         return ['items'=>$items,'total'=>$count,'page'=>$page,'pages'=>max(1,(int)ceil($count/$limit))];
     }
@@ -506,6 +509,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
             array_pop($rows);
         }
         $items = $this->badges->decorate(array_map(fn(array $r): array => $this->productCardRow($r, $context), $rows), $context->storeId, $context->locale);
+        $items = $this->canonicalCardUrls($items, $context);
         $next = $hasMore && $rows !== [] ? (int)$rows[array_key_last($rows)]['id'] : null;
         return ['items'=>$items,'next_cursor'=>$next];
     }
@@ -854,6 +858,21 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         }
         $allowBackorder = (bool) ($row['allow_backorder'] ?? false) || in_array($mode, ['backorder','preorder'], true) || ((int) ($row['manage_inventory'] ?? 1) === 0 && (string) $row['product_type'] === 'physical'); /* stock is not tracked: nothing to oversell */
         return ['variant_id'=>(int)$row['id'],'product_id'=>(int)$row['product_id'],'variant_public_id'=>Uuid::fromBinary((string)$row['public_id'])->toRfc4122(),'product_type'=>(string)$row['product_type'],'name'=>(string)$row['name'],'sku'=>(string)$row['sku'],'price_minor'=>(int)$row['amount_minor'],'currency'=>(string)$row['currency'],'unit_code'=>(string)$row['sale_unit_code'],'quantity_step'=>(string)$row['quantity_step'],'min_quantity'=>(string)$row['min_order_quantity'],'max_quantity'=>$row['max_order_quantity']!==null?(string)$row['max_order_quantity']:null,'available_quantity'=>(string)$row['available_quantity'],'allow_backorder'=>$allowBackorder];
+    }
+
+    private function canonicalCardUrls(array $items, StorefrontContext $context): array
+    {
+        if ($this->categoryPaths === null || !$this->seoSettings?->categoryPathInProductUrl($context->storeId)) {
+            return $items;
+        }
+        $prefixes = $this->categoryPaths->primaryPrefixes($context->storeId, $context->locale, array_column($items, 'internal_id'));
+        foreach ($items as &$item) {
+            if (isset($prefixes[$item['internal_id']])) {
+                $item['url'] = $prefixes[$item['internal_id']] . '/' . ltrim($item['url'], '/');
+            }
+        }
+        unset($item);
+        return $items;
     }
 
     private function productCardRow(array $row, StorefrontContext $context): array
