@@ -17,7 +17,7 @@ test('the first steps wizard derives progress from real data and the dashboard l
   const response = await page.goto('/admin/onboarding', { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
   await expectNoServerError(page);
-  await expect(page.locator('[data-onboarding] [data-step]')).toHaveCount(7);
+  await expect(page.locator('[data-onboarding] [data-step]')).toHaveCount(10);
   expect(await page.locator('.admin-content').innerText()).not.toMatch(/admin\.onboarding\./);
   const done = await page.locator('[data-step][data-done="1"]').count();
   const bar = page.locator('.onboarding__progress progress');

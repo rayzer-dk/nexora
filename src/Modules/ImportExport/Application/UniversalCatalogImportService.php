@@ -55,6 +55,18 @@ final readonly class UniversalCatalogImportService
         $size = filesize($path);
         if (!is_int($size) || $size < 1 || $size > self::MAX_BYTES) throw new \DomainException(CanonicalUiText::get('import.universal.error.file_size'));
         $format = $this->format($originalName);
+        if (in_array($format, ['xml', 'yml', 'json'], true)) {
+            $converted = tempnam(sys_get_temp_dir(), 'nx-feed-');
+            if ($converted === false) throw new RuntimeException(CanonicalUiText::get('import.universal.error.temp_create'));
+            try {
+                StructuredCatalogReader::toCsv($path, $format, $converted);
+                $result = $this->stage($converted, $originalName . '.csv', $storeId);
+                $result['format'] = $format;
+                return $result;
+            } finally {
+                @unlink($converted);
+            }
+        }
         if ($format === 'xlsx' && $size > self::MAX_XLSX_BYTES) {
             throw new \DomainException(CanonicalUiText::get('import.universal.error.xlsx_size'));
         }
@@ -146,7 +158,7 @@ final readonly class UniversalCatalogImportService
     /** @return list<list<string>> */
     private function readXlsx(string $path,int $limit): array { return SpreadsheetReader::readXlsx($path,$limit); }
 
-    private function format(string $name): string{$ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));if(!in_array($ext,['csv','xlsx'],true))throw new \DomainException(CanonicalUiText::get('import.universal.error.format'));return $ext;}
+    private function format(string $name): string{$ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));if(!in_array($ext,['csv','xlsx','xml','yml','json'],true))throw new \DomainException(CanonicalUiText::get('import.universal.error.format'));return $ext;}
     /** @param list<string> $headers @return array<string,array<string,string>> */
     private function multilingualHeaders(array $headers): array
     {
