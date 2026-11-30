@@ -273,17 +273,19 @@ final class CommerceOperationsAdminController extends AbstractController
                     $inspection=$this->universalImport->stage($file->getPathname(),$file->getClientOriginalName(),$context->storeId);$profileId=(int)$request->request->get('profile_id',0);if($profileId>0){$saved=$this->universalImport->profileMapping($context->storeId,$profileId);if($saved!==[])$inspection['suggestions']=array_replace($inspection['suggestions'],$saved);}
                 }else{
                     $mapping=$request->request->all('mapping');
-                    $updateFields=UniversalCatalogImportService::updateFields((string)$request->request->get('update_policy','all'),$request->request->all('update_fields'));
+                    $policy=(string)$request->request->get('update_policy','all');
+                    $existingOnly=$policy==='price_only'||$request->request->getBoolean('existing_only');
+                    $updateFields=$policy==='price_only'?['price']:UniversalCatalogImportService::updateFields($policy,$request->request->all('update_fields'));
                     if ($request->request->get('mode') === 'background') {
-                        $this->catalogImportQueue->enqueue((string)$request->request->get('token'), $mapping, $context->storeId, $context->marketId, $context->locale, $updateFields);
+                        $this->catalogImportQueue->enqueue((string)$request->request->get('token'), $mapping, $context->storeId, $context->marketId, $context->locale, $updateFields,$existingOnly);
                         return $this->redirectToRoute('admin_commerce_import_wizard');
                     }
                     if($request->request->has('chunk')){
                         // One step of the import with a progress bar: the page asks for the next slice until "done".
-                        $part=$this->universalImport->process((string)$request->request->get('token'),is_array($mapping)?$mapping:[],$context->storeId,$context->marketId,$context->locale,true,$request->request->getInt('offset'),max(1,min(500,$request->request->getInt('chunk'))),false,$updateFields);
+                        $part=$this->universalImport->process((string)$request->request->get('token'),is_array($mapping)?$mapping:[],$context->storeId,$context->marketId,$context->locale,true,$request->request->getInt('offset'),max(1,min(500,$request->request->getInt('chunk'))),false,$updateFields,$existingOnly);
                         return new \Symfony\Component\HttpFoundation\JsonResponse(['ok'=>true]+$part);
                     }
-                    $report=$this->universalImport->process((string)$request->request->get('token'),is_array($mapping)?$mapping:[],$context->storeId,$context->marketId,$context->locale,$request->request->get('mode')==='apply',0,null,false,$updateFields);$profileName=trim((string)$request->request->get('profile_name'));if($profileName!==''&&is_array($mapping))$this->universalImport->saveProfile($context->storeId,$profileName,(string)$request->request->get('source_format','csv'),$mapping);
+                    $report=$this->universalImport->process((string)$request->request->get('token'),is_array($mapping)?$mapping:[],$context->storeId,$context->marketId,$context->locale,$request->request->get('mode')==='apply',0,null,false,$updateFields,$existingOnly);$profileName=trim((string)$request->request->get('profile_name'));if($profileName!==''&&is_array($mapping))$this->universalImport->saveProfile($context->storeId,$profileName,(string)$request->request->get('source_format','csv'),$mapping);
                 }
             }catch(\Throwable $e){
                 if($request->request->has('chunk'))return new \Symfony\Component\HttpFoundation\JsonResponse(['ok'=>false,'message'=>$e instanceof \DomainException?$e->getMessage():\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.process')],422);

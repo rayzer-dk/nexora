@@ -168,6 +168,18 @@ final readonly class ProductWriter
     }
 
     /** @return array{id:int,variant_id:int,public_id:string,url:string,status:string} */
+    /** Update only the matched variant's market price, retaining currency, tax and stock. */
+    public function updateImportedPrice(int $storeId,int $marketId,int $variantId,int $minor): void
+    {
+        $this->connection->transactional(function (Connection $db) use ($storeId,$marketId,$variantId,$minor): void {
+            if ($minor < 0) throw new \InvalidArgumentException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.761eaf929b25'));
+            $row=$db->fetchAssociative("SELECT pr.id,p.public_id,p.status FROM mc_price pr JOIN mc_product_variant v ON v.id=pr.variant_id JOIN mc_product p ON p.id=v.product_id JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=pr.store_id JOIN mc_market m ON m.id=pr.market_id AND m.store_id=pr.store_id WHERE pr.variant_id=? AND pr.store_id=? AND pr.market_id=? AND pr.customer_group='default' AND pr.price_list_id IS NULL AND pr.max_quantity IS NULL AND pr.starts_at IS NULL AND pr.ends_at IS NULL ORDER BY pr.priority,pr.min_quantity,pr.id DESC LIMIT 1 FOR UPDATE",[$variantId,$storeId,$marketId]);
+            if (!is_array($row)) throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.price_missing'));
+            $db->executeStatement('UPDATE mc_price SET amount_minor=?,compare_at_minor=IF(compare_at_minor<=?,NULL,compare_at_minor),updated_at=? WHERE id=?',[$minor,$minor,$this->now(),(int)$row['id']]);
+            $this->events->publish($this->eventFactory->create(EventNames::PRODUCT_UPDATED,'product',Uuid::fromBinary((string)$row['public_id'])->toRfc4122(),['store_id'=>$storeId,'market_id'=>$marketId,'status'=>$row['status']],['source'=>'catalog']));
+        });
+    }
+
     public function update(UpdateProductCommand $command): array
     {
         return $this->connection->transactional(function (Connection $db) use ($command): array {

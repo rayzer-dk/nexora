@@ -2578,7 +2578,7 @@ function initImportSteps() {
     percentage.textContent = '0%';
     bar.after(percentage);
     const fill = (template, values) => Object.entries(values).reduce((out, [key, value]) => out.replace(`%${key}%`, String(value)), template);
-    const totals = { created: 0, updated: 0, failed: 0 };
+    const totals = { created: 0, updated: 0, failed: 0, skipped: 0 };
     const errors = [];
     let offset = 0;
     try {
@@ -2592,15 +2592,16 @@ function initImportSteps() {
         totals.created += Number(part.created || 0);
         totals.updated += Number(part.updated || 0);
         totals.failed += Number(part.failed || 0);
+        totals.skipped += Number(part.skipped || 0);
         (part.errors || []).forEach((message) => { if (errors.length < 50) errors.push(message); });
         offset += Number(part.step || 0);
         const total = Math.max(1, Number(part.total || 1));
         bar.value = Math.min(100, Math.round((offset / total) * 100));
         percentage.textContent = `${bar.value}%`;
-        text.textContent = fill(form.dataset.textWorking || '', { done: Math.min(offset, total), total, ...totals });
+        text.textContent = fill(form.dataset.textWorking || '', { done: Math.min(offset, total), total, ...totals }) + ` · ${form.dataset.textSkipped}: ${totals.skipped}`;
         if (part.done || Number(part.step || 0) === 0) break;
       }
-      text.textContent = fill(form.dataset.textDone || '', totals);
+      text.textContent = fill(form.dataset.textDone || '', totals) + ` · ${form.dataset.textSkipped}: ${totals.skipped}`;
       submit.removeAttribute('aria-busy');
       if (errors.length) {
         const list = document.createElement('ul');

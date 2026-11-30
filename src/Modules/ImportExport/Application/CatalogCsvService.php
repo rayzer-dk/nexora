@@ -40,26 +40,38 @@ final readonly class CatalogCsvService
     }
 
     /** @return array{rows:int,valid:int,invalid:int,errors:list<string>} */
-    public function preview(string $path,int $storeId=0,int $marketId=0,string $locale='',?array $updateFields=null): array { return $this->process($path,$storeId,$marketId,$locale,false,$updateFields); }
+    public function preview(string $path,int $storeId=0,int $marketId=0,string $locale='',?array $updateFields=null,bool $existingOnly=false,int $rowOffset=0): array { return $this->process($path,$storeId,$marketId,$locale,false,$updateFields,$existingOnly,$rowOffset); }
 
     /** @return array{rows:int,created:int,updated:int,failed:int,errors:list<string>} */
-    public function import(string $path,int $storeId,int $marketId,string $locale,?array $updateFields=null): array { return $this->process($path,$storeId,$marketId,$locale,true,$updateFields); }
+    public function import(string $path,int $storeId,int $marketId,string $locale,?array $updateFields=null,bool $existingOnly=false,int $rowOffset=0): array { return $this->process($path,$storeId,$marketId,$locale,true,$updateFields,$existingOnly,$rowOffset); }
 
     /** @return array<string,mixed> */
-    private function process(string $path,int $storeId,int $marketId,string $locale,bool $apply,?array $updateFields): array
+    private function process(string $path,int $storeId,int $marketId,string $locale,bool $apply,?array $updateFields,bool $existingOnly,int $rowOffset): array
     {
         $fh=fopen($path,'rb'); if($fh===false)throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.88fc5cabb738'));
         $header=fgetcsv($fh,0,',','"',''); if(!is_array($header)){fclose($fh);throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.2d6a7812a1a6'));}
         $header=array_map(static fn($v)=>mb_strtolower(trim((string)$v," \t\n\r\0\x0B\xEF\xBB\xBF")),$header);
-        foreach(['sku','name','price'] as $required){if(!in_array($required,$header,true)){fclose($fh);throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.5b6831084ba2').$required);}}
+        foreach(($existingOnly?['sku']:['sku','name','price']) as $required){if(!in_array($required,$header,true)){fclose($fh);throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.5b6831084ba2').$required);}}
         $stats=$apply?['rows'=>0,'created'=>0,'updated'=>0,'failed'=>0,'errors'=>[]]:['rows'=>0,'valid'=>0,'invalid'=>0,'errors'=>[]];
         $stats['skipped']=0;$stats['created_skus']=[];$stats['updated_skus']=[];
-        $line=1;
+        $line=1+$rowOffset;
         while(($raw=fgetcsv($fh,0,',','"',''))!==false){$line++; if(++$stats['rows']>self::MAX_IMPORT_ROWS){$stats['errors'][]=\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.perevyshcheno_limit').self::MAX_IMPORT_ROWS.\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.riadkiv');break;} $row=[]; foreach($header as $i=>$key)$row[$key]=(string)($raw[$i]??'');
             try{
                 $existing=$storeId>0?$this->db->fetchAssociative('SELECT p.public_id,v.id AS matched_variant_id FROM mc_product_variant v JOIN mc_product p ON p.id=v.product_id JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? WHERE v.sku=? LIMIT 1',[$storeId,trim($row['sku']??'')]):false;
                 $current=null;
+                if ($existingOnly && !is_array($existing)) { ++$stats['skipped']; continue; }
                 if(is_array($existing)){
+                    // Pure price updates must not rewrite product text, category, stock or publication state.
+                    if ($existingOnly && $updateFields === ['price']) {
+                        $rawPrice=trim((string)($row['price']??''));
+                        if (!preg_match('/^\d{1,12}(?:[.,]\d{1,2})?$/D',$rawPrice)) throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.nekorektna_tsina'));
+                        $minor=(int)round((float)str_replace(',','.',$rawPrice)*100);
+                        if ($apply) {
+                            $this->writer->updateImportedPrice($storeId,$marketId,(int)$existing['matched_variant_id'],$minor);
+                            ++$stats['updated'];$stats['updated_skus'][]=trim($row['sku']);
+                        } else { ++$stats['valid']; }
+                        continue;
+                    }
                     if ($updateFields === []) { ++$stats['skipped']; continue; }
                     $publicId=Uuid::fromBinary((string)$existing['public_id'])->toRfc4122();
                     $current=$this->query->productForEdit($storeId,$marketId,$locale,$publicId);
@@ -102,7 +114,7 @@ final readonly class CatalogCsvService
                 }
                 else{$this->writer->create(new CreateProductCommand($storeId,$marketId,$locale,$data['name'],$data['sku'],$data['price_minor'],$data['currency'],$data['stock_quantity'],$data['unit_code'],$data['product_type'],$data['category_ids'],$data['slug'],$data['short_description'],$data['description'],$data['gtin'],$data['mpn'],$data['brand_id']));$stats['created']++;$stats['created_skus'][]=$data['sku'];}
                 $this->applyMeasures($data);
-            }catch(\Throwable $e){if($apply)$stats['failed']++;else $stats['invalid']++;if(count($stats['errors'])<50)$stats['errors'][]=\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.riadok').$line.': '.$e->getMessage();}
+            }catch(\Throwable $e){if($apply)$stats['failed']++;else $stats['invalid']++;if(count($stats['errors'])<50)$stats['errors'][]=\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.riadok').$line.' ['.mb_substr(trim((string)($row['sku']??'')),0,190).']: '.($e instanceof \DomainException||$e instanceof \InvalidArgumentException?$e->getMessage():\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.process'));}
         }
         fclose($fh); return $stats;
     }

@@ -91,7 +91,7 @@ final readonly class UniversalCatalogImportService
     }
 
     /** @param array<string,string> $mapping @return array<string,mixed> */
-    public function process(string $token, array $mapping, int $storeId, int $marketId, string $locale, bool $apply, int $offset = 0, ?int $limit = null, bool $background = false, ?array $updateFields = null): array
+    public function process(string $token, array $mapping, int $storeId, int $marketId, string $locale, bool $apply, int $offset = 0, ?int $limit = null, bool $background = false, ?array $updateFields = null, bool $existingOnly = false): array
     {
         if (preg_match('/^[a-f0-9]{40}$/D', $token)!==1) throw new \DomainException(CanonicalUiText::get('import.universal.error.token'));
         $dir=rtrim($this->projectDir,'/\\').'/var/import-staging';
@@ -103,7 +103,8 @@ final readonly class UniversalCatalogImportService
         if (!$background && is_file($dir.'/'.$token.'.job.json')) throw new \DomainException(CanonicalUiText::get('import.universal.error.queued'));
         if(!is_file($path)||(!$background && filemtime($path)<time()-7200))throw new \DomainException(CanonicalUiText::get('import.universal.error.session_expired'));
         $clean=[];foreach($mapping as $target=>$source){if(in_array($target,self::TARGET_FIELDS,true)&&is_string($source)&&$source!=='')$clean[$target]=$source;}
-        foreach(['sku','price'] as $required){if(!isset($clean[$required]))throw new \DomainException(CanonicalUiText::get('import.universal.error.required_mapping', ['field' => $required]));}
+        foreach(($existingOnly?['sku']:['sku','price']) as $required){if(!isset($clean[$required]))throw new \DomainException(CanonicalUiText::get('import.universal.error.required_mapping', ['field' => $required]));}
+        if ($existingOnly && $updateFields === ['price'] && !isset($clean['price'])) throw new \DomainException(CanonicalUiText::get('import.universal.error.required_mapping', ['field'=>'price']));
         $offset = max(0, $offset);
         if ($format === 'csv') {
             $index = $meta['index'] ?? null;
@@ -129,7 +130,7 @@ final readonly class UniversalCatalogImportService
         $ml=$this->multilingualHeaders($headers);
         $baseLocaleFields=$ml[$locale]??[];
         if(!isset($clean['name'])&&!isset($baseLocaleFields['name'])){foreach($ml as $fields){if(isset($fields['name'])){$baseLocaleFields=$fields;break;}}}
-        if(!isset($clean['name'])&&!isset($baseLocaleFields['name']))throw new \DomainException(CanonicalUiText::get('import.universal.error.required_mapping', ['field' => 'name']));
+        if(!$existingOnly&&!isset($clean['name'])&&!isset($baseLocaleFields['name']))throw new \DomainException(CanonicalUiText::get('import.universal.error.required_mapping', ['field' => 'name']));
         $tmp=tempnam(sys_get_temp_dir(),'nexora-import-');if($tmp===false)throw new RuntimeException(CanonicalUiText::get('import.universal.error.temp_create'));
         $fh=fopen($tmp,'wb');if($fh===false)throw new RuntimeException(CanonicalUiText::get('import.universal.error.temp_open'));
         $targets=array_keys($clean);if(!in_array('name',$targets,true))$targets[]='name';
@@ -137,7 +138,7 @@ final readonly class UniversalCatalogImportService
         fputcsv($fh,$targets,',','"','');
         $count=0;foreach($rows as $row){if(++$count>self::MAX_ROWS)break;$out=[];foreach($targets as $target){if(isset($clean[$target])){$source=$clean[$target];$out[]=(string)($row[$index[$source]]??'');continue;}$source=$baseLocaleFields[$target]??'';$out[]=$source!==''?(string)($row[$index[$source]]??''):'';}fputcsv($fh,$out,',','"','');}fclose($fh);
         try{
-            $result=$apply?$this->catalogCsv->import($tmp,$storeId,$marketId,$locale,$updateFields):$this->catalogCsv->preview($tmp,$storeId,$marketId,$locale,$updateFields);
+            $result=$apply?$this->catalogCsv->import($tmp,$storeId,$marketId,$locale,$updateFields,$existingOnly,$offset):$this->catalogCsv->preview($tmp,$storeId,$marketId,$locale,$updateFields,$existingOnly,$offset);
             if($apply && $ml!==[]){
                 $eligible=array_fill_keys($result['created_skus']??[],true);
                 if($updateFields===null||in_array('translations',$updateFields,true))$eligible+=array_fill_keys($result['updated_skus']??[],true);
