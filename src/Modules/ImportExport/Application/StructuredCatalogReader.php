@@ -60,6 +60,7 @@ final class StructuredCatalogReader
         $raw = file_get_contents($path);
         if ($raw === false) throw self::invalid();
         $data = json_decode($raw, true, 32, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+        if (!is_array($data)) throw self::invalid();
         $items = $data['products'] ?? $data['items'] ?? $data;
         if (!is_array($items) || !array_is_list($items)) throw self::invalid();
         foreach ($items as $item) {
@@ -86,6 +87,7 @@ final class StructuredCatalogReader
     {
         $reader = new \XMLReader();
         $previous = libxml_use_internal_errors(true);
+        libxml_clear_errors();
         try {
             if (!$reader->open($path, null, LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOCDATA)) throw self::invalid();
             $reader->setParserProperty(\XMLReader::LOADDTD, false);

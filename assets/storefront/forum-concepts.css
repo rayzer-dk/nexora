@@ -22,3 +22,5 @@
 [data-forum-karma]{margin-block:12px}
 [data-forum-karma] progress{width:min(100%,320px);accent-color:var(--mc-color-primary)}
 @media(min-width:900px){[data-forum-theme=classic] .fx-board__head{grid-template-columns:44px minmax(0,1fr) 140px minmax(130px,220px)}[data-forum-theme=classic] .fx-board__stats,[data-forum-theme=classic] .fx-board__last{grid-column:auto}[data-forum-theme=compact] .fx-hub-grid{grid-template-columns:170px minmax(0,1fr)}[data-forum-theme=compact] .fx-hub-aside{grid-column:1/-1}[data-forum-theme=compact] .fx-topic{grid-template-columns:24px minmax(0,1fr) 45px 45px}[data-forum-theme=compact] .fx-topic__num--views{display:block}[data-forum-theme=community][data-forum-aside=off] .fx-hub-grid{grid-template-columns:200px minmax(0,1fr)}}
+
+.fx-hub-nav { min-width:0; align-self:start; }

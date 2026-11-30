@@ -50,19 +50,18 @@ final readonly class UniversalCatalogImportService
     }
 
     /** @return array{token:string,format:string,headers:list<string>,sample:list<array<string,string>>,suggestions:array<string,string>,multilingual:array<string,array<string,string>>} */
-    public function stage(string $path, string $originalName, int $storeId): array
+    public function stage(string $path, string $originalName, int $storeId, ?string $normalizedFormat = null): array
     {
         $size = filesize($path);
         if (!is_int($size) || $size < 1 || $size > self::MAX_BYTES) throw new \DomainException(CanonicalUiText::get('import.universal.error.file_size'));
-        $format = $this->format($originalName);
+        $sourceFormat = $this->format($originalName);
+        $format = $normalizedFormat ?? $sourceFormat;
         if (in_array($format, ['xml', 'yml', 'json'], true)) {
             $converted = tempnam(sys_get_temp_dir(), 'nx-feed-');
             if ($converted === false) throw new RuntimeException(CanonicalUiText::get('import.universal.error.temp_create'));
             try {
                 StructuredCatalogReader::toCsv($path, $format, $converted);
-                $result = $this->stage($converted, $originalName . '.csv', $storeId);
-                $result['format'] = $format;
-                return $result;
+                return $this->stage($converted, $originalName, $storeId, 'csv');
             } finally {
                 @unlink($converted);
             }
@@ -81,14 +80,14 @@ final readonly class UniversalCatalogImportService
         $target = $dir . '/' . $token . '.' . $format;
         if (!@copy($path, $target)) throw new RuntimeException(CanonicalUiText::get('import.universal.error.staging_copy'));
         @chmod($target, 0600);
-        file_put_contents($dir . '/' . $token . '.json', json_encode(['name'=>$originalName,'format'=>$format,'created'=>time(),'store_id'=>$storeId,'index'=>$index], JSON_THROW_ON_ERROR));
+        file_put_contents($dir . '/' . $token . '.json', json_encode(['name'=>$originalName,'format'=>$format,'source_format'=>$sourceFormat,'created'=>time(),'store_id'=>$storeId,'index'=>$index], JSON_THROW_ON_ERROR));
         @chmod($dir . '/' . $token . '.json', 0600);
         $sample = [];
         foreach ($rows as $row) {
             $assoc=[];foreach($headers as $i=>$header){if($header!=='')$assoc[$header]=(string)($row[$i]??'');}
             $sample[]=$assoc;
         }
-        return ['token'=>$token,'format'=>$format,'headers'=>$headers,'sample'=>$sample,'suggestions'=>$this->suggestions($headers),'multilingual'=>$this->multilingualHeaders($headers)];
+        return ['token'=>$token,'format'=>$sourceFormat,'headers'=>$headers,'sample'=>$sample,'suggestions'=>$this->suggestions($headers),'multilingual'=>$this->multilingualHeaders($headers)];
     }
 
     /** @param array<string,string> $mapping @return array<string,mixed> */

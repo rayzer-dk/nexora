@@ -24,3 +24,5 @@
 
 /* Landing editor must fit the narrow admin content column. */
 .admin-landing-order__item{flex-wrap:wrap;min-width:0}.admin-landing-order__item .admin-check{flex:1 1 110px;min-width:0;overflow-wrap:anywhere}.admin-landing-order__item .admin-button{max-width:100%;white-space:normal}.admin-landing-order__item>button{flex-shrink:0}[data-landing-pages] .admin-button{max-width:100%;white-space:normal;overflow-wrap:anywhere}[data-landing-blocks] select{max-width:100%;min-width:0}[data-landing-blocks] fieldset{min-width:0}
+
+.admin-landing-library--section { grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr)); }
