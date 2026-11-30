@@ -1,20 +1,31 @@
 {% extends '@storefront/base.html.twig' %}{% set page_css = 'forum' %}
 {% block body %}
-{% set rank_names = {newbie: ui_text('forum_rank_newbie'), member: ui_text('forum_rank_member'), active: ui_text('forum_rank_active'), expert: ui_text('forum_rank_expert'), veteran: ui_text('forum_rank_veteran')} %}
-<section class="fx shell">
-    <header class="fx-head fx-head--hero">
-        <div class="fx-head__text"><span class="fx-eyebrow">{{ ui_text('community') }}</span><h1>{{ ui_text('forum') }}</h1><p>{{ ui_text('forum_intro') }}</p>
-            <ul class="fx-chips" aria-label="{{ ui_text('forum_stats_title') }}"><li>{{ ui_icon('messages-square', 16) }}<b>{{ overview.topics }}</b> {{ ui_text('forum_stat_topics') }}</li><li>{{ ui_icon('message-circle', 16) }}<b>{{ overview.posts }}</b> {{ ui_text('forum_stat_posts') }}</li><li>{{ ui_icon('users', 16) }}<b>{{ overview.members }}</b> {{ ui_text('forum_stat_members') }}</li></ul>
-        </div>
-        <div class="fx-head__actions">
-            <form method="get" action="{{ path('storefront_forum_search') }}" class="fx-search" role="search"><span class="fx-search__icon" aria-hidden="true">{{ ui_icon('search', 18) }}</span><input type="search" name="q" minlength="2" placeholder="{{ ui_text('forum_search_placeholder') }}" aria-label="{{ ui_text('forum_search') }}"><button class="fx-search__go" type="submit" aria-label="{{ ui_text('forum_search') }}">{{ ui_icon('arrow-right', 18) }}</button></form>
-            <a class="button button--secondary" href="{{ path('storefront_forum_rules') }}">{{ ui_icon('shield-check', 16) }}<span>{{ ui_text('forum_rules_link') }}</span></a>
-            {% if app.user %}<a class="button button--secondary" href="{{ path('storefront_forum_following') }}">{{ ui_icon('star', 16) }}<span>{{ ui_text('forum_favorites') }}</span>{% if unread_count|default(0) > 0 %}<span class="fx-count">{{ unread_count }}</span>{% endif %}</a>{% endif %}
-        </div>
+{% set labels = {categories:ui_text('forum_hub_categories'),latest:ui_text('forum_latest_topics'),new:ui_text('forum_sort_new'),top:ui_text('forum_hub_top'),popular:ui_text('forum_hub_popular'),unanswered:ui_text('forum_hub_unanswered'),solved:ui_text('forum_solved'),unread:ui_text('forum_hub_unread'),following:ui_text('forum_following')} %}
+{% set icons = {categories:'layout-grid',latest:'messages-square',new:'clock',top:'trending-up',popular:'eye',unanswered:'message-circle',solved:'circle-check',unread:'bell',following:'star'} %}
+<section class="fx shell fx-hub" data-forum-hub>
+    <header class="fx-hub-header">
+        <div><span class="fx-eyebrow">{{ ui_text('community') }}</span><h1>{{ ui_text('forum') }}</h1><p class="fx-muted">{{ ui_text('forum_intro') }}</p></div>
+        <form method="get" action="{{ path('storefront_forum_search') }}" class="fx-search" role="search"><span class="fx-search__icon" aria-hidden="true">{{ ui_icon('search', 18) }}</span><input type="search" name="q" minlength="2" placeholder="{{ ui_text('forum_search_placeholder') }}" aria-label="{{ ui_text('forum_search') }}"><button class="fx-search__go" type="submit" aria-label="{{ ui_text('forum_search') }}">{{ ui_icon('arrow-right', 18) }}</button></form>
+        {% if not is_forum_member %}<a class="button button--primary" href="{{ path('customer_login') }}">{{ ui_text('forum_sign_in_post') }}</a>{% else %}
+        <details class="fx-hub-create"><summary class="button button--primary">{{ ui_icon('plus',16) }} {{ ui_text('create_topic') }}</summary><div class="fx-panel">{% for category in boards %}<a href="{{ path('storefront_forum_board',{slug:category.slug,compose:1}) }}">{{ category.name }}</a>{% else %}<p>{{ ui_text('no_forum_sections') }}</p>{% endfor %}</div></details>{% endif %}
     </header>
-
-    <div class="fx-layout">
-        <div class="fx-main">
+    <div class="fx-hub-grid">
+        <aside class="fx-hub-nav">
+            <nav class="fx-panel fx-hub-links" aria-label="{{ ui_text('navigation') }}">
+                <h2>{{ ui_text('forum_hub_discussions') }}</h2>
+                {% for key in views %}<a href="{{ path('storefront_forum_index', key == 'categories' ? {} : {view:key,board:selected_board}) }}"{{ view == key ? ' aria-current="page"' : '' }}>{{ ui_icon(icons[key],17) }}<span>{{ labels[key] }}</span>{% if key == 'unread' and unread_count > 0 %}<span class="fx-count">{{ unread_count }}</span>{% endif %}</a>{% endfor %}
+                <h2>{{ ui_text('forum_hub_categories') }}</h2>
+                {% for category in boards %}<a class="{{ category.parent_id ? 'fx-hub-child' : '' }}" href="{{ path('storefront_forum_board',{slug:category.slug}) }}">{{ ui_icon('folder',16) }}<span>{{ category.name }}</span><small>{{ category.topic_count }}</small></a>{% endfor %}
+                <a href="{{ path('storefront_forum_rules') }}">{{ ui_icon('shield-check',16) }}<span>{{ ui_text('forum_rules_link') }}</span></a>
+                {% if is_forum_member %}<a href="{{ path('storefront_forum_following') }}">{{ ui_icon('star',16) }}<span>{{ ui_text('forum_favorites') }}</span></a>{% endif %}
+            </nav>
+        </aside>
+        <div class="fx-main fx-hub-main">
+            <div class="fx-hub-filter">
+                <h2>{{ labels[view] }}</h2>
+                {% if view != 'categories' %}<form method="get" action="{{ path('storefront_forum_index') }}"><input type="hidden" name="view" value="{{ view }}"><select name="board" aria-label="{{ ui_text('forum_hub_categories') }}"><option value="">{{ ui_text('forum_hub_all_categories') }}</option>{% for category in boards %}<option value="{{ category.slug }}"{{ selected_board == category.slug ? ' selected' : '' }}>{{ category.name }}</option>{% endfor %}</select><button type="submit" class="button button--secondary">{{ ui_text('forum_hub_filter') }}</button></form>{% endif %}
+            </div>
+            {% if view == 'categories' %}
             {% for board in boards|filter(b => not b.parent_id) %}
                 <article class="fx-board">
                     <a class="fx-board__head" href="{{ path('storefront_forum_board',{slug:board.slug}) }}">
@@ -30,16 +41,15 @@
                 <div class="fx-empty"><h2>{{ ui_text('no_forum_sections') }}</h2><p>{{ ui_text('admin_create_forum_sections') }}</p></div>
             {% endfor %}
 
-            {% if latest_topics|default([]) %}
-                <h2 class="fx-title">{{ ui_text('forum_latest_topics') }}</h2>
-                <div class="fx-topics">{% for topic in latest_topics %}{% include '@storefront/forum/_topic_row.html.twig' with {topic: topic, show_board: true} only %}{% endfor %}</div>
+
+            <h2 class="fx-title">{{ ui_text('forum_latest_topics') }}</h2>
             {% endif %}
+            <div class="fx-topics" data-forum-feed>{% for topic in latest_topics %}{% include '@storefront/forum/_topic_row.html.twig' with {topic:topic,show_board:true} only %}{% else %}<div class="fx-empty"><h2>{{ ui_text('no_topics_yet') }}</h2></div>{% endfor %}</div>
+            {% if view != 'categories' %}<nav class="forum-pagination" aria-label="{{ ui_text('pagination') }}">{% if page > 1 %}<a class="button button--secondary" href="{{ path('storefront_forum_index',{view:view,board:selected_board,page:page-1}) }}">{{ ui_text('previous') }}</a>{% endif %}<span>{{ ui_text('forum_hub_page') }} {{ page }}</span>{% if has_more %}<a class="button button--secondary" href="{{ path('storefront_forum_index',{view:view,board:selected_board,page:page+1}) }}">{{ ui_text('next') }}</a>{% endif %}</nav>{% endif %}
         </div>
-        <aside class="fx-aside">
-            <section class="fx-panel"><h2><span class="fx-dot" aria-hidden="true"></span>{{ ui_text('forum_online_title') }} · {{ overview.online|length }}</h2>
-                {% if overview.online %}<p class="fx-online">{% for m in overview.online %}<a href="{{ path('storefront_forum_member',{id:m.id}) }}">{{ m.nickname }}</a>{% endfor %}</p>{% else %}<p class="fx-muted">{{ ui_text('forum_online_none') }}</p>{% endif %}
-                {% if overview.newest %}<p class="fx-muted">{{ ui_text('forum_newest_member') }}: <a href="{{ path('storefront_forum_member',{id:overview.newest.id}) }}">{{ overview.newest.nickname }}</a></p>{% endif %}
-            </section>
+        <aside class="fx-aside fx-hub-aside">
+            <section class="fx-panel"><h2>{{ ui_text('forum_stats_title') }}</h2><dl class="fx-hub-stats"><div><dt>{{ ui_icon('messages-square',17) }} {{ ui_text('forum_stat_topics') }}</dt><dd>{{ overview.topics }}</dd></div><div><dt>{{ ui_icon('message-circle',17) }} {{ ui_text('forum_stat_posts') }}</dt><dd>{{ overview.posts }}</dd></div><div><dt>{{ ui_icon('users',17) }} {{ ui_text('forum_stat_members') }}</dt><dd>{{ overview.members }}</dd></div></dl></section>
+            <section class="fx-panel"><h2><span class="fx-dot" aria-hidden="true"></span>{{ ui_text('forum_online_title') }} · {{ overview.online|length }}</h2>{% if overview.online %}<div class="fx-hub-members">{% for m in overview.online %}<a href="{{ path('storefront_forum_member',{id:m.id}) }}" title="{{ m.nickname }}"><span class="fx-hub-avatar" aria-hidden="true">{{ m.nickname|first|upper }}</span><span>{{ m.nickname }}</span></a>{% endfor %}</div>{% else %}<p class="fx-muted">{{ ui_text('forum_online_none') }}</p>{% endif %}{% if overview.newest %}<p class="fx-muted">{{ ui_text('forum_newest_member') }}: <a href="{{ path('storefront_forum_member',{id:overview.newest.id}) }}">{{ overview.newest.nickname }}</a></p>{% endif %}</section>
         </aside>
     </div>
 </section>

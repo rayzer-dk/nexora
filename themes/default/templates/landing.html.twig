@@ -29,8 +29,8 @@
 {% if landing.design.button_shape != 'default' or landing.design.button_size != 'default' %}
 {% set radii = {rounded:'12px',square:'0',pill:'999px'} %}
 <style nonce="{{ app.request.attributes.get('_csp_nonce') }}">
-{% if radii[landing.design.button_shape] is defined %}.lp-header .lp-btn,.lp-page .lp-btn,.lp-dialog .lp-btn{border-radius:{{ radii[landing.design.button_shape] }}}{% endif %}
-{% if landing.design.button_size == 'compact' %}.lp-page .lp-btn,.lp-dialog .lp-btn{min-height:44px;padding-inline:var(--mc-space-4)}{% elseif landing.design.button_size == 'large' %}.lp-page .lp-btn,.lp-dialog .lp-btn{min-height:60px;padding-inline:var(--mc-space-6)}{% endif %}
+{% if radii[landing.design.button_shape] is defined %}.lp-header .lp-btn,.lp-page .lp-btn,.lp-dialog .lp-btn{border-radius:{{ radii[landing.design.button_shape] }}!important}{% endif %}
+{% if landing.design.button_size == 'compact' %}.lp-page .lp-btn,.lp-dialog .lp-btn{min-height:44px;padding-inline:var(--mc-space-4)}{% elseif landing.design.button_size == 'large' %}.lp-page .lp-btn,.lp-dialog .lp-btn{min-height:60px!important;padding-inline:var(--mc-space-6)}{% endif %}
 </style>{% endif %}
 {% if landing.design.button_effect != 'none' %}<style nonce="{{ app.request.attributes.get('_csp_nonce') }}">@media(prefers-reduced-motion:no-preference){html[data-motion="full"] .lp-page .lp-btn{transition:transform .18s ease} {% if landing.design.button_effect == 'lift' %}@media(hover:hover){html[data-motion="full"] .lp-page .lp-btn:hover{transform:translateY(-3px)}}{% endif %}html[data-motion="full"] .lp-page .lp-btn:active{transform:scale(.97)}} </style>{% endif %}
 {# Optional layout styles are emitted only for configured options. #}

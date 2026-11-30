@@ -37,6 +37,7 @@ export default defineConfig({
         appearanceOptionsCss: 'assets/storefront/appearance-options.css',
         themeConceptsCss: 'assets/storefront/theme-concepts.css',
         forumCss: 'assets/storefront/forum.css',
+        forumCommunityCss: 'assets/storefront/forum-community.css',
         landingCss: 'assets/storefront/landing.css',
         productPageCss: 'assets/storefront/pages/product.css',
         cartPageCss: 'assets/storefront/pages/cart.css',

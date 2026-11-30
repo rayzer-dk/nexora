@@ -47,6 +47,7 @@ const checks = [
   ['page_css_account', 'assets/storefront/pages/account.css'],
   ['page_css_blog', 'assets/storefront/pages/blog.css'],
   ['page_css_forum', 'assets/storefront/forum.css'],
+  ['forum_community_css', 'assets/storefront/forum-community.css'],
   ['page_css_landing', 'assets/storefront/landing.css'],
   ['admin_core_css', 'assets/admin/admin-runtime.css'],
   ['admin_feature_css', 'assets/admin/admin-builder-media.css'],

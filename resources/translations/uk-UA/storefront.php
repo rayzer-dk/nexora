@@ -1697,4 +1697,13 @@ return [
     'catalog.out_of_stock' => 'Немає в наявності',
     'landing.video.play' => 'Відтворити відео',
     'landing.video.pause' => 'Призупинити відео',
+    'forum_hub_categories' => 'Розділи',
+    'forum_hub_top' => 'Популярне за тиждень',
+    'forum_hub_popular' => 'За переглядами',
+    'forum_hub_unanswered' => 'Без відповіді',
+    'forum_hub_unread' => 'Непрочитані',
+    'forum_hub_discussions' => 'Обговорення',
+    'forum_hub_all_categories' => 'Усі розділи',
+    'forum_hub_filter' => 'Фільтр',
+    'forum_hub_page' => 'Сторінка',
 ];

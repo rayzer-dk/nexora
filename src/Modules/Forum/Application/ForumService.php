@@ -95,6 +95,65 @@ final readonly class ForumService
     }
 
     /**
+     * Store-wide discussion feed. Only published topics in active boards; all predicates and order clauses are fixed.
+     * Fetch one extra row instead of counting the entire forum on every page.
+     *
+     * @return array{topics:list<array<string,mixed>>,has_more:bool}
+     */
+    public function feed(int $storeId, string $view, int $page, ?int $customerId = null, ?int $boardId = null): array
+    {
+        $limit = 30;
+        $offset = (max(1, min(10000, $page)) - 1) * $limit;
+        $viewer = $customerId ?? 0;
+        $activity = 'COALESCE(t.last_post_at,t.published_at,t.created_at)';
+        $condition = match ($view) {
+            'unread' => $viewer > 0 ? " AND (tr.id IS NULL OR tr.read_at < {$activity})" : ' AND 1=0',
+            'following' => $viewer > 0 ? ' AND sub.id IS NOT NULL' : ' AND 1=0',
+            'unanswered' => " AND NOT EXISTS (SELECT 1 FROM mc_forum_post pp WHERE pp.topic_id=t.id AND pp.status='published' AND pp.id<>(SELECT MIN(p0.id) FROM mc_forum_post p0 WHERE p0.topic_id=t.id AND p0.status='published'))",
+            'solved' => ' AND t.solved_post_id IS NOT NULL AND t.solved_post_id>0',
+            'top' => " AND {$activity} >= DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY)",
+            default => '',
+        };
+        $order = match ($view) {
+            'new' => 'COALESCE(t.published_at,t.created_at) DESC,t.id DESC',
+            'top' => 'post_count DESC,t.views_count DESC,t.id DESC',
+            'popular' => 't.views_count DESC,t.id DESC',
+            default => "{$activity} DESC,t.id DESC",
+        };
+        $params = [$viewer, $viewer, $storeId];
+        if ($boardId !== null) {
+            $condition .= ' AND b.id=?';
+            $params[] = $boardId;
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT t.id,t.title,t.slug,t.customer_id,t.is_pinned,t.is_locked,t.views_count,t.solved_post_id,t.created_at,t.published_at,
+                b.name AS board_name,b.slug AS board_slug,
+                CASE WHEN t.customer_id IS NOT NULL THEN COALESCE(NULLIF(fp.nickname,''),CONCAT('member-',LOWER(SUBSTRING(SHA2(c.public_id,256),1,12)),'-',LOWER(CONV(c.id,10,36)))) ELSE t.author_name END AS author_name,
+                fp.avatar_url AS avatar,
+                (SELECT COUNT(*) FROM mc_forum_post p WHERE p.topic_id=t.id AND p.status='published') AS post_count,
+                {$activity} AS active_at,
+                CASE WHEN tr.id IS NULL OR tr.read_at < {$activity} THEN 1 ELSE 0 END AS is_unread,
+                CASE WHEN sub.id IS NULL THEN 0 ELSE 1 END AS is_followed
+             FROM mc_forum_topic t
+             JOIN mc_forum_board b ON b.id=t.board_id
+             LEFT JOIN mc_customer c ON c.id=t.customer_id
+             LEFT JOIN mc_forum_profile fp ON fp.customer_id=t.customer_id AND fp.store_id=b.store_id
+             LEFT JOIN mc_forum_topic_read tr ON tr.topic_id=t.id AND tr.customer_id=?
+             LEFT JOIN mc_forum_subscription sub ON sub.topic_id=t.id AND sub.customer_id=?
+             WHERE b.store_id=? AND b.status='active' AND t.status='published'{$condition}
+             ORDER BY t.is_pinned DESC,{$order} LIMIT 31 OFFSET {$offset}",
+            $params,
+        );
+        if ($viewer === 0) {
+            foreach ($rows as &$row) {
+                $row['is_unread'] = 0;
+            }
+            unset($row);
+        }
+        return ['topics' => array_slice($rows, 0, $limit), 'has_more' => count($rows) > $limit];
+    }
+
+    /**
      * The most recently active published topics of the store, across all boards (for the forum home page).
      *
      * @return list<array<string,mixed>>
@@ -108,12 +167,17 @@ final readonly class ForumService
                     COALESCE(t.last_post_at,t.published_at,t.created_at) AS active_at,
                     (SELECT COUNT(*) FROM mc_forum_post p WHERE p.topic_id=t.id AND p.status='published') AS post_count
              FROM mc_forum_topic t
-             JOIN mc_forum_board b ON b.id=t.board_id AND b.store_id=?
+             JOIN mc_forum_board b ON b.id=t.board_id AND b.store_id=? AND b.status='active'
              WHERE t.status='published'
              ORDER BY COALESCE(t.last_post_at,t.published_at,t.created_at) DESC,t.id DESC
              LIMIT {$limit}",
             [$storeId],
         );
+    }
+
+    public function topicCount(int $boardId): int
+    {
+        return (int) $this->connection->fetchOne("SELECT COUNT(*) FROM mc_forum_topic WHERE board_id=? AND status='published'", [$boardId]);
     }
 
     /** @return array<string,mixed>|null */

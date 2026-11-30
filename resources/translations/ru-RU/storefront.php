@@ -1697,4 +1697,13 @@ return [
     'catalog.out_of_stock' => 'Нет в наличии',
     'landing.video.play' => 'Воспроизвести видео',
     'landing.video.pause' => 'Приостановить видео',
+    'forum_hub_categories' => 'Разделы',
+    'forum_hub_top' => 'Популярное за неделю',
+    'forum_hub_popular' => 'По просмотрам',
+    'forum_hub_unanswered' => 'Без ответа',
+    'forum_hub_unread' => 'Непрочитанные',
+    'forum_hub_discussions' => 'Обсуждения',
+    'forum_hub_all_categories' => 'Все разделы',
+    'forum_hub_filter' => 'Фильтр',
+    'forum_hub_page' => 'Страница',
 ];

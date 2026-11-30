@@ -46,16 +46,49 @@ final class ForumController extends AbstractController
     public function index(Request $request): Response
     {
         $context = $this->contexts->resolve($request);
+        $user = $this->getUser();
+        $customerId = $user instanceof CustomerUser ? $user->id() : null;
+        $view = (string) $request->query->get('view', 'categories');
+        $views = ['categories', 'latest', 'new', 'top', 'popular', 'unanswered', 'solved'];
+        if ($customerId !== null) {
+            $views[] = 'unread';
+            $views[] = 'following';
+        }
+        if (!in_array($view, $views, true)) {
+            $view = 'categories';
+        }
+        $boards = $this->forum->boards($context->storeId);
+        $boardSlug = (string) $request->query->get('board', '');
+        $boardId = null;
+        foreach ($boards as $board) {
+            if ($board['slug'] === $boardSlug) {
+                $boardId = (int) $board['id'];
+                break;
+            }
+        }
+        if ($boardId === null || $view === 'categories') {
+            $boardSlug = '';
+            $boardId = null;
+        }
+        $page = $view === 'categories' ? 1 : max(1, min(10000, $request->query->getInt('page', 1)));
+        $feed = $this->forum->feed($context->storeId, $view === 'categories' ? 'latest' : $view, $page, $customerId, $boardId);
+        $canonical = $this->generateUrl('storefront_forum_index', [], \Symfony\Component\Routing\Generator\UrlGeneratorInterface::ABSOLUTE_URL);
         return $this->render('@storefront/forum/index.html.twig', [
             'page_title' => \Commerce\Core\I18n\CanonicalUiText::get('php.modules.forum.http.forumcontroller.forum'),
             'store_name' => $context->storeName,
-            'boards' => $this->forum->boards($context->storeId),
-            'latest_topics' => $this->forum->latestTopics($context->storeId),
+            'boards' => $boards,
+            'latest_topics' => $view === 'categories' ? array_slice($feed['topics'], 0, 8) : $feed['topics'],
+            'view' => $view,
+            'views' => $views,
+            'selected_board' => $boardSlug,
+            'page' => $page,
+            'has_more' => $feed['has_more'],
+            'is_forum_member' => $customerId !== null,
             'overview' => $this->engagement->overview($context->storeId),
             'unread_count' => $this->presence($context->storeId),
             'seo_head' => [
-                'canonical' => $request->getSchemeAndHttpHost() . '/forum',
-                'robots' => 'index,follow,max-image-preview:large',
+                'canonical' => $canonical,
+                'robots' => $view === 'categories' ? 'index,follow,max-image-preview:large' : 'noindex,follow',
             ],
         ]);
     }
@@ -82,7 +115,8 @@ final class ForumController extends AbstractController
         if ($board === null) {
             throw $this->createNotFoundException();
         }
-        $page = max(1, $request->query->getInt('page', 1));
+        $pages = max(1, (int) ceil($this->forum->topicCount((int) $board['id']) / 30));
+        $page = min($pages, max(1, $request->query->getInt('page', 1)));
         $user = $this->getUser();
         $customerId = $user instanceof CustomerUser ? $user->id() : null;
         $sort = in_array((string) $request->query->get('sort', 'activity'), ['activity', 'new', 'replies', 'views'], true) ? (string) $request->query->get('sort', 'activity') : 'activity';
@@ -97,6 +131,7 @@ final class ForumController extends AbstractController
             'unread_count' => $customerId !== null ? $this->community->unreadCount($context->storeId, $customerId) : 0,
             'forum_nickname' => $customerId !== null ? $this->profiles->nickname($context->storeId, $customerId) : null,
             'page' => $page,
+            'pages' => $pages,
             'form_rendered_at' => time(),
             'seo_head' => [
                 'canonical' => $request->getSchemeAndHttpHost() . '/forum/' . $slug . ($page > 1 ? '?page=' . $page : ''),

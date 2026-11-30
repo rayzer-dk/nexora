@@ -26,13 +26,14 @@
         {% if app.user and unread_count|default(0) > 0 %}<a class="fx-muted" href="{{ path('storefront_forum_following') }}">{{ ui_icon('star', 14) }} {{ ui_text('forum_favorites') }} · {{ unread_count }}</a>{% endif %}
     </div>
 
-    <div class="fx-topics">
+    <div class="fx-topics" data-forum-feed>
         {% for topic in topics %}
             {% include '@storefront/forum/_topic_row.html.twig' with {topic: topic} only %}
         {% else %}
             <div class="fx-empty"><h2>{{ ui_text('no_topics_yet') }}</h2><p>{{ ui_text('create_first_topic_text') }}</p></div>
         {% endfor %}
     </div>
+    {% if pages > 1 %}<nav class="forum-pagination" aria-label="{{ ui_text('pagination') }}">{% if page > 1 %}<a class="button button--secondary" href="{{ path('storefront_forum_board',{slug:board.slug,sort:sort,page:page-1}) }}">{{ ui_text('previous') }}</a>{% endif %}<span>{{ ui_text('page_of')|replace({'%page%':page,'%pages%':pages}) }}</span>{% if page < pages %}<a class="button button--secondary" href="{{ path('storefront_forum_board',{slug:board.slug,sort:sort,page:page+1}) }}">{{ ui_text('next') }}</a>{% endif %}</nav>{% endif %}
 </section>
 
 {% if app.user %}
