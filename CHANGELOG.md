@@ -6,6 +6,7 @@
 
 - Merchant usability, product duplication, primary category canonical URLs, and guided onboarding.
 - Indexed catalog import, background queue, mapped-field and SKU price-only update policies.
+- Select CSV export columns, default to SKU and price, and stream the single-language CSV export in bounded batches.
 - Align release metadata and enable the complete 16-workflow release gate; publication requires successful CI.
 
 ## 4.0.23 — in development

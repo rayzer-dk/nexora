@@ -222,4 +222,3 @@
   .lp-page *, .lp-page *::before, .lp-page *::after { animation: none; transition: none; }
 }
 
-.lp-cover-media{pointer-events:none}.lp-cover-media video:not([src]){visibility:hidden}.lp-video-control[hidden]{display:none}

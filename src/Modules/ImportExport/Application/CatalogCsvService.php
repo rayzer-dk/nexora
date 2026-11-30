@@ -18,7 +18,10 @@ final readonly class CatalogCsvService
 
     private const EXPORT_FIELDS = ['public_id','sku','name','status','product_type','price','currency','stock_quantity','unit_code','gtin','mpn','brand_id','brand','category_ids','category_names','slug','url','short_description','description','h1','meta_title','meta_description','image','images'];
 
-    /** @param list<string>|null $selected @return list<string> */
+    /**
+     * @param list<string>|null $selected
+     * @return list<string>
+     */
     public static function exportFields(?array $selected = null): array
     {
         if ($selected === null) return self::EXPORT_FIELDS;
