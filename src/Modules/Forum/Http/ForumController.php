@@ -30,6 +30,7 @@ final class ForumController extends AbstractController
         private readonly ForumCommunityService $community,
         private readonly \Commerce\Modules\Forum\Application\ForumBookmarkService $bookmarks,
         private readonly ForumEngagementService $engagement,
+        private readonly \Commerce\Modules\Forum\Application\ForumExperience $experience,
         private readonly ForumMediaService $media,
         private readonly ForumPollService $polls,
         private readonly ForumNotificationService $notifications,
@@ -50,7 +51,8 @@ final class ForumController extends AbstractController
         $context = $this->contexts->resolve($request);
         $user = $this->getUser();
         $customerId = $user instanceof CustomerUser ? $user->id() : null;
-        $view = (string) $request->query->get('view', 'categories');
+        $appearance = $this->experience->all($context->storeId);
+        $view = (string) $request->query->get('view', $appearance['theme'] === 'compact' ? 'latest' : 'categories');
         $views = ['categories', 'latest', 'new', 'top', 'popular', 'unanswered', 'solved'];
         if ($customerId !== null) {
             $views[] = 'unread';
@@ -89,6 +91,8 @@ final class ForumController extends AbstractController
             'page' => $page,
             'has_more' => $feed['has_more'],
             'is_forum_member' => $customerId !== null,
+            'forum_experience' => $appearance,
+            'forum_rights' => $this->experience->rights($context->storeId,$customerId),
             'overview' => $this->engagement->overview($context->storeId),
             'unread_count' => $this->presence($context->storeId),
             'notification_count' => $customerId !== null ? $this->inbox->count($context->storeId,$customerId) : 0,
@@ -231,7 +235,9 @@ final class ForumController extends AbstractController
             'notification_count' => $customerId !== null ? $this->inbox->count($context->storeId,$customerId) : 0,
             'forum_nickname' => $customerId !== null ? $this->profiles->nickname($context->storeId, $customerId) : null,
             'current_customer_id' => $customerId,
-            'compose_on_load' => $customerId !== null && $request->query->getBoolean('compose'),
+            'compose_on_load' => $customerId !== null && $this->experience->allowed($context->storeId,$customerId,'topic') && $request->query->getBoolean('compose'),
+            'forum_experience' => $this->experience->all($context->storeId),
+            'forum_rights' => $this->experience->rights($context->storeId,$customerId),
             'page' => $page,
             'pages' => $pages,
             'form_rendered_at' => time(),
@@ -275,6 +281,7 @@ final class ForumController extends AbstractController
         }
         try {
             $this->accessPolicy->assertCanParticipate($context->storeId, $user->id());
+            $this->assertExperience($context->storeId,$user->id(),'topic');
             $topicId = $this->forum->createTopic(
                 $context->storeId,
                 $slug,
@@ -356,6 +363,8 @@ final class ForumController extends AbstractController
             'bookmarked_posts' => $customerId !== null ? $this->bookmarks->forTopic($context->storeId, $customerId, $id) : [],
             'related_topics' => array_slice(array_values(array_filter($this->forum->feed($context->storeId, 'latest', 1, $customerId, (int) $topic['board_id'])['topics'], static fn (array $item): bool => (int) $item['id'] !== $id)), 0, 5),
             'cards' => $cards,
+            'forum_experience' => $this->experience->all($context->storeId),
+            'forum_rights' => $this->experience->rights($context->storeId,$customerId),
             'reactions' => $this->engagement->reactions($context->storeId, array_map(static fn (array $p): int => (int)$p['id'], $posts), $customerId),
             'reaction_types' => array_keys(ForumEngagementService::REACTIONS),
             'attachments' => $this->media->forPosts(array_map(static fn (array $p): int => (int) $p['id'], $posts)),
@@ -409,6 +418,7 @@ final class ForumController extends AbstractController
         }
         try {
             $this->accessPolicy->assertCanParticipate($context->storeId, $user->id());
+            $this->assertExperience($context->storeId,$user->id(),'reply');
             $postId = $this->forum->createReply(
                 $context->storeId,
                 $id,
@@ -451,7 +461,7 @@ final class ForumController extends AbstractController
             'page_title' => (string) $member['nickname'],
             'store_name' => $context->storeName,
             'member' => $member,
-            'can_message' => $viewer instanceof CustomerUser && $viewer->id() !== $id && (int)($member['allow_private_messages'] ?? 0) === 1 && $this->accessPolicy->canParticipate($context->storeId, $viewer->id()),
+            'can_message' => $viewer instanceof CustomerUser && $viewer->id() !== $id && (int)($member['allow_private_messages'] ?? 0) === 1 && $this->accessPolicy->canParticipate($context->storeId, $viewer->id()) && $this->experience->allowed($context->storeId,$viewer->id(),'message'),
             'activity' => $this->community->memberRecentActivity($context->storeId, $id),
             'seo_head' => [
                 'canonical' => $request->getSchemeAndHttpHost() . '/forum/member/' . $id,
@@ -553,6 +563,7 @@ final class ForumController extends AbstractController
     {
         $context = $this->contexts->resolve($request);
         $user = $this->requireForumParticipant($context->storeId);
+        if (!$this->experience->allowed($context->storeId,$user->id(),'message')) { throw $this->createAccessDeniedException(); }
         if (!$this->isCsrfTokenValid('forum_message_start_' . $id, (string) $request->request->get('_csrf_token'))) {
             throw $this->createAccessDeniedException();
         }
@@ -570,6 +581,7 @@ final class ForumController extends AbstractController
     {
         $context = $this->contexts->resolve($request);
         $user = $this->requireForumParticipant($context->storeId);
+        if (!$this->experience->allowed($context->storeId,$user->id(),'message')) { throw $this->createAccessDeniedException(); }
         if (!$this->isCsrfTokenValid('forum_message_reply_' . $id, (string) $request->request->get('_csrf_token'))) {
             throw $this->createAccessDeniedException();
         }
@@ -667,6 +679,7 @@ final class ForumController extends AbstractController
     {
         $context = $this->contexts->resolve($request);
         $user = $this->requireForumParticipant($context->storeId);
+        if (!$this->experience->allowed($context->storeId,$user->id(),'react')) { throw $this->createAccessDeniedException(); }
         if (!$this->isCsrfTokenValid('forum_vote_' . $postId, (string) $request->request->get('_csrf_token'))) {
             throw $this->createAccessDeniedException();
         }
@@ -684,6 +697,7 @@ final class ForumController extends AbstractController
     {
         $context = $this->contexts->resolve($request);
         $user = $this->requireForumParticipant($context->storeId);
+        if (!$this->experience->allowed($context->storeId,$user->id(),'react')) { throw $this->createAccessDeniedException(); }
         if (!$this->isCsrfTokenValid('forum_react_' . $postId,(string)$request->request->get('_csrf_token'))) {
             throw $this->createAccessDeniedException();
         }
@@ -884,6 +898,13 @@ final class ForumController extends AbstractController
         }
 
         return $this->community->memberUrls($storeId, array_keys($names), fn (int $id): string => $this->generateUrl('storefront_forum_member', ['id' => $id]));
+    }
+
+    private function assertExperience(int $storeId,int $customerId,string $action): void
+    {
+        if (!$this->experience->allowed($storeId,$customerId,$action)) {
+            throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('forum_rank_required'));
+        }
     }
 
     private function requireForumParticipant(int $storeId): CustomerUser

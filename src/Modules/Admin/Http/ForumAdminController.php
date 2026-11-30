@@ -28,6 +28,7 @@ final class ForumAdminController extends AbstractController
         private readonly ForumDirectMessageService $directMessages,
         private readonly ForumModerationService $moderation,
         private readonly ForumSettings $settings,
+        private readonly \Commerce\Modules\Forum\Application\ForumExperience $experience,
         private readonly ForumStaffService $staff,
     ) {
     }
@@ -55,6 +56,9 @@ final class ForumAdminController extends AbstractController
             'platform_version' => PlatformVersion::VERSION,
             'queue' => $queue,
             'forum_settings' => $this->settings->all(),
+            'forum_experience' => $this->experience->all($context->storeId),
+            'forum_ranks' => array_keys(\Commerce\Modules\Forum\Application\ForumExperience::RANKS),
+            'forum_actions' => \Commerce\Modules\Forum\Application\ForumExperience::ACTIONS,
             'forum_colors' => \Commerce\Modules\Forum\Application\ForumTaxonomy::COLORS,
             'forum_icons' => \Commerce\Modules\Forum\Application\ForumTaxonomy::ICONS,
         ]);
@@ -251,6 +255,18 @@ final class ForumAdminController extends AbstractController
         $this->moderation->revokeWarning($context->storeId, $id);
         $this->addFlash('success', \Commerce\Core\I18n\CanonicalUiText::get('admin.forum.flash.warning_revoked'));
         return $this->redirectToRoute('admin_forum');
+    }
+
+    #[Route('/admin/forum/experience', name: 'admin_forum_experience', methods: ['POST'])]
+    public function saveExperience(Request $request): Response
+    {
+        $context = $this->contexts->resolve($request);
+        if (!$this->isCsrfTokenValid('forum_experience',(string)$request->request->get('_csrf_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $saved = $this->experience->save($context->storeId,$request->request->all());
+        $this->addFlash($saved ? 'success' : 'error',\Commerce\Core\I18n\CanonicalUiText::get($saved ? 'admin.forum.flash.settings_saved' : 'admin.forum.experience.error'));
+        return $this->redirectToRoute('admin_forum',['store_id'=>$context->storeId]);
     }
 
     #[Route('/admin/forum/settings', name: 'admin_forum_settings', methods: ['POST'])]

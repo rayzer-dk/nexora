@@ -207,6 +207,18 @@
         <p class="admin-help is-wide">{{ ui_text('admin.forum.settings.help') }}</p>
         <button class="admin-button is-primary" type="submit">{{ ui_text('admin.forum.settings.save') }}</button>
     </form>
+    <form method="post" action="{{ path('admin_forum_experience') }}" class="admin-form-grid" data-forum-experience>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_experience') }}">
+      <h2 class="is-wide">{{ ui_text('admin.forum.experience.title') }}</h2>
+      <fieldset class="is-wide admin-form-grid"><legend>{{ ui_text('admin.forum.experience.theme') }}</legend>
+      {% for concept in ['community','classic','compact'] %}<label class="admin-check"><input type="radio" name="theme" value="{{ concept }}"{{ forum_experience.theme == concept ? ' checked' : '' }}><span><strong>{{ ui_text('admin.forum.experience.' ~ concept) }}</strong><small class="admin-cell-sub">{{ ui_text('admin.forum.experience.' ~ concept ~ '_desc') }}</small></span></label>{% endfor %}</fieldset>
+      <label class="admin-check"><input type="hidden" name="show_stats" value="0"><input type="checkbox" name="show_stats" value="1"{{ forum_experience.show_stats ? ' checked' : '' }}><span>{{ ui_text('admin.forum.experience.stats') }}</span></label>
+      <label class="admin-check"><input type="hidden" name="show_online" value="0"><input type="checkbox" name="show_online" value="1"{{ forum_experience.show_online ? ' checked' : '' }}><span>{{ ui_text('admin.forum.experience.online') }}</span></label>
+      <label><span>{{ ui_text('admin.forum.experience.interval') }}</span><select name="interval">{% for seconds in [15,30,60] %}<option value="{{ seconds }}"{{ forum_experience.interval == seconds ? ' selected' : '' }}>{{ seconds }} s</option>{% endfor %}</select></label>
+      <h2 class="is-wide">{{ ui_text('admin.forum.experience.rights') }}</h2><p class="admin-help is-wide">{{ ui_text('admin.forum.experience.rights_hint') }}</p>
+      {% for action in forum_actions %}<label><span>{{ ui_text('admin.forum.experience.action_' ~ action) }}</span><select name="rights[{{ action }}]">{% for rank in forum_ranks %}<option value="{{ rank }}"{{ forum_experience.rights[action] == rank ? ' selected' : '' }}>{{ ui_text('forum_rank_' ~ rank) }}</option>{% endfor %}</select></label>{% endfor %}
+      <button class="admin-button is-primary" type="submit">{{ ui_text('admin.forum.settings.save') }}</button>
+    </form>
 </section>
 
 </div>

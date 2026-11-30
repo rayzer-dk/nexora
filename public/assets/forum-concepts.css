@@ -1,0 +1,24 @@
+
+/* Three forum layouts share semantics and functionality, not the same layout. */
+[data-forum-theme=classic] .fx-hub-grid{display:flex;flex-direction:column;align-items:stretch}
+[data-forum-theme=classic] .fx-hub-links{display:flex;flex-wrap:wrap;gap:4px}
+[data-forum-theme=classic] .fx-hub-links h2{flex-basis:100%}
+[data-forum-theme=classic] .fx-hub-main{border:1px solid var(--mc-color-border);border-radius:var(--mc-radius-md);padding:12px}
+[data-forum-theme=classic] .fx-board{border-radius:4px;margin:0 0 8px}
+[data-forum-theme=classic] .fx-hub-aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+[data-forum-theme=classic] .fx-post{border-radius:4px}
+[data-forum-theme=compact] .fx-hub-grid{grid-template-columns:minmax(0,1fr)}
+[data-forum-theme=compact] .fx-hub-links{display:flex;flex-wrap:wrap;gap:3px;padding:6px}
+[data-forum-theme=compact] .fx-hub-links h2{flex-basis:100%;font-size:12px;margin:2px}
+[data-forum-theme=compact] .fx-hub-links a{padding:4px 6px}
+[data-forum-theme=compact] .fx-topic{padding:6px 8px;gap:6px;border-radius:0;box-shadow:none}
+[data-forum-theme=compact] .fx-topic__state{width:24px;height:24px}
+[data-forum-theme=compact] .fx-post{padding:8px;gap:8px;border-radius:4px}
+[data-forum-theme=compact] .fx-author{padding:6px}
+[data-forum-theme=compact] .fx-hub-aside{display:flex;flex-wrap:wrap;gap:8px}
+[data-forum-theme=compact] .fx-hub-aside>section{flex:1 1 180px}
+[data-forum-theme=community][data-forum-aside=off] .fx-hub-aside{display:none}
+[data-forum-reactions]{display:flex;flex-wrap:wrap;gap:4px;margin-block:8px}
+[data-forum-karma]{margin-block:12px}
+[data-forum-karma] progress{width:min(100%,320px);accent-color:var(--mc-color-primary)}
+@media(min-width:900px){[data-forum-theme=classic] .fx-board__head{grid-template-columns:44px minmax(0,1fr) 140px minmax(130px,220px)}[data-forum-theme=classic] .fx-board__stats,[data-forum-theme=classic] .fx-board__last{grid-column:auto}[data-forum-theme=compact] .fx-hub-grid{grid-template-columns:170px minmax(0,1fr)}[data-forum-theme=compact] .fx-hub-aside{grid-column:1/-1}[data-forum-theme=compact] .fx-topic{grid-template-columns:24px minmax(0,1fr) 45px 45px}[data-forum-theme=compact] .fx-topic__num--views{display:block}[data-forum-theme=community][data-forum-aside=off] .fx-hub-grid{grid-template-columns:200px minmax(0,1fr)}}

@@ -1783,4 +1783,5 @@ return [
     'forum_badge_contributor' => 'Активний автор',
     'forum_badge_anniversary' => 'Рік на форумі',
     'forum_badge_longtime' => 'Три роки на форумі',
+    'forum_rank_required' => 'Для цієї дії потрібен вищий ранг.',
 ];

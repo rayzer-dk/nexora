@@ -9,6 +9,7 @@
   "page_css_blog": {"max_brotli_bytes": 1800},
   "page_css_forum": {"max_brotli_bytes": 4200},
   "forum_community_css": {"max_brotli_bytes": 1800},
+  "forum_concepts_css": {"max_brotli_bytes": 1200},
   "page_css_landing": {"max_brotli_bytes": 3400},
   "admin_core_css": {"max_brotli_bytes": 26300},
   "admin_feature_css": {"max_brotli_bytes": 3500},

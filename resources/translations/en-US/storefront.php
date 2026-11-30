@@ -1783,4 +1783,5 @@ You can still see it while signed in: %url%',
     'forum_badge_contributor' => 'Contributor',
     'forum_badge_anniversary' => 'One year on forum',
     'forum_badge_longtime' => 'Three years on forum',
+    'forum_rank_required' => 'A higher rank is required for this action.',
 ];

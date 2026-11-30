@@ -192,9 +192,21 @@ function initForumNotifications() {
     } catch (_) { /* Retry on the next visible interval. */ }
     finally { busy = false; }
   };
-  const timer = window.setInterval(refresh,60000);
-  document.addEventListener('visibilitychange',refresh);
+  let timer = 0;
+  const seconds = Number(bar.dataset.pollSeconds);
+  const interval = [15,30,60].includes(seconds) ? seconds * 1000 : 15000;
+  const start = () => {
+    if (timer) window.clearInterval(timer);
+    timer = 0;
+    if (!document.hidden) {
+      void refresh();
+      timer = window.setInterval(refresh,interval);
+    }
+  };
+  document.addEventListener('visibilitychange',start);
   window.addEventListener('pagehide',()=>window.clearInterval(timer),{once:true});
+  window.addEventListener('pageshow',start);
+  start();
 }
 
 function initForumCompose() {

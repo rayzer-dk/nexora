@@ -1,7 +1,7 @@
 {% extends '@storefront/base.html.twig' %}{% set page_css = 'forum' %}
 {% block body %}
 {% set rank_names = {newbie: ui_text('forum_rank_newbie'), member: ui_text('forum_rank_member'), active: ui_text('forum_rank_active'), expert: ui_text('forum_rank_expert'), veteran: ui_text('forum_rank_veteran')} %}
-<section class="fx shell">
+<section class="fx shell" data-forum-theme="{{ forum_experience.theme }}">
     <nav class="fx-crumbs" aria-label="{{ ui_text('navigation') }}"><a href="/forum">{{ ui_text('forum') }}</a><span aria-hidden="true">{{ ui_icon('chevron-right', 14) }}</span><a href="{{ path('storefront_forum_board',{slug:topic.board_slug}) }}">{{ topic.board_name }}</a><span aria-hidden="true">{{ ui_icon('chevron-right', 14) }}</span><span>{{ topic.title }}</span></nav>
     <header class="fx-head fx-head--topic">
         <div>
@@ -19,7 +19,7 @@
                     <input type="hidden" name="enabled" value="{{ is_subscribed ? '0' : '1' }}">
                     <button class="button button--secondary{{ is_subscribed ? ' is-on' : '' }}" type="submit" aria-pressed="{{ is_subscribed ? 'true' : 'false' }}">{{ ui_icon('star', 16) }}<span>{{ is_subscribed ? ui_text('forum_favorite_remove') : ui_text('forum_favorite_add') }}</span></button>
                 </form>
-                {% if not topic.is_locked %}<button class="button button--primary" type="button" data-forum-compose-open>{{ ui_icon('message-square', 16) }}<span>{{ ui_text('reply') }}</span></button>{% endif %}
+                {% if not topic.is_locked and forum_rights.reply %}<button class="button button--primary" type="button" data-forum-compose-open>{{ ui_icon('message-square', 16) }}<span>{{ ui_text('reply') }}</span></button>{% endif %}
             {% else %}
                 <a class="button button--primary" href="{{ path('customer_login') }}">{{ ui_text('forum_sign_in_reply') }}</a>
             {% endif %}
@@ -95,22 +95,22 @@
                     <div class="fx-meta" data-forum-reactions>
                     {% set reaction_icons = {helpful:'lightbulb',thanks:'heart',insightful:'brain',agree:'thumbs-up',celebrate:'party-popper'} %}
                     {% for kind in reaction_types %}{% set reaction = reactions[post.id][kind]|default({count:0,mine:false}) %}
-                    {% if current_customer_id and current_customer_id != post.customer_id %}<form method="post" action="{{ path('storefront_forum_post_react',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_react_' ~ post.id) }}"><input type="hidden" name="reaction" value="{{ kind }}"><input type="hidden" name="page" value="{{ page }}"><button type="submit" class="fx-act{{ reaction.mine ? ' is-on' : '' }}" aria-pressed="{{ reaction.mine ? 'true' : 'false' }}" title="{{ ui_text('forum_reaction_' ~ kind) }}">{{ ui_icon(reaction_icons[kind],16) }} {{ ui_text('forum_reaction_' ~ kind) }} {{ reaction.count }}</button></form>
+                    {% if current_customer_id and current_customer_id != post.customer_id and forum_rights.react %}<form method="post" action="{{ path('storefront_forum_post_react',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_react_' ~ post.id) }}"><input type="hidden" name="reaction" value="{{ kind }}"><input type="hidden" name="page" value="{{ page }}"><button type="submit" class="fx-act{{ reaction.mine ? ' is-on' : '' }}" aria-pressed="{{ reaction.mine ? 'true' : 'false' }}" title="{{ ui_text('forum_reaction_' ~ kind) }}">{{ ui_icon(reaction_icons[kind],16) }} {{ ui_text('forum_reaction_' ~ kind) }} {{ reaction.count }}</button></form>
                     {% elseif reaction.count %}<span class="fx-tag">{{ ui_icon(reaction_icons[kind],16) }} {{ ui_text('forum_reaction_' ~ kind) }} {{ reaction.count }}</span>{% endif %}{% endfor %}
                     </div>
                     <footer class="fx-post__foot">
                         <span class="fx-vote">
-                            {% if app.user and current_customer_id != post.customer_id %}
+                            {% if app.user and current_customer_id != post.customer_id and forum_rights.react %}
                                 <form method="post" action="{{ path('storefront_forum_post_vote',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_vote_' ~ post.id) }}"><input type="hidden" name="direction" value="up"><button type="submit" class="fx-vote__btn{{ post.my_vote == 1 ? ' is-on' : '' }}" title="{{ ui_text('forum_vote_up') }}" aria-label="{{ ui_text('forum_vote_up') }}" aria-pressed="{{ post.my_vote == 1 ? 'true' : 'false' }}">{{ ui_icon('chevron-up', 18) }}</button></form>
                             {% endif %}
                             <b class="fx-vote__score{{ post.score > 0 ? ' is-pos' : (post.score < 0 ? ' is-neg' : '') }}" title="{{ ui_text('forum_rating') }}">{{ post.score > 0 ? '+' : '' }}{{ post.score }}</b>
-                            {% if app.user and current_customer_id != post.customer_id %}
+                            {% if app.user and current_customer_id != post.customer_id and forum_rights.react %}
                                 <form method="post" action="{{ path('storefront_forum_post_vote',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_vote_' ~ post.id) }}"><input type="hidden" name="direction" value="down"><button type="submit" class="fx-vote__btn{{ post.my_vote == -1 ? ' is-on is-down' : '' }}" title="{{ ui_text('forum_vote_down') }}" aria-label="{{ ui_text('forum_vote_down') }}" aria-pressed="{{ post.my_vote == -1 ? 'true' : 'false' }}">{{ ui_icon('chevron-down', 18) }}</button></form>
                             {% endif %}
                         </span>
                         {% if app.user %}
 <form method="post" action="{{ path('storefront_forum_post_bookmark',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_bookmark_' ~ post.id) }}"><input type="hidden" name="enabled" value="{{ post.id in bookmarked_posts ? 0 : 1 }}"><input type="hidden" name="page" value="{{ page }}"><button type="submit" class="fx-act{{ post.id in bookmarked_posts ? ' is-on' : '' }}" aria-pressed="{{ post.id in bookmarked_posts ? 'true' : 'false' }}" data-forum-bookmark>{{ ui_icon('bookmark',14) }}{{ ui_text(post.id in bookmarked_posts ? 'forum_bookmark_remove' : 'forum_bookmark_add') }}</button></form>
-                            {% if not topic.is_locked %}<button type="button" class="fx-act" data-forum-quote data-forum-quote-id="{{ post.id }}" data-forum-quote-author="{{ post.author_name|e('html_attr') }}" data-forum-quote-body="{{ post.body_text|slice(0,1000)|e('html_attr') }}">{{ ui_icon('quote', 14) }}{{ ui_text('forum_quote') }}</button>{% endif %}
+                            {% if not topic.is_locked and forum_rights.reply %}<button type="button" class="fx-act" data-forum-quote data-forum-quote-id="{{ post.id }}" data-forum-quote-author="{{ post.author_name|e('html_attr') }}" data-forum-quote-body="{{ post.body_text|slice(0,1000)|e('html_attr') }}">{{ ui_icon('quote', 14) }}{{ ui_text('forum_quote') }}</button>{% endif %}
                             {% if current_customer_id == topic.customer_id and current_customer_id != post.customer_id %}
                                 <form method="post" action="{{ path('storefront_forum_post_solution',{id:topic.id,slug:topic.slug,postId:post.id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_solution_' ~ post.id) }}"><button type="submit" class="fx-act{{ is_solution ? ' is-on' : '' }}">{{ ui_icon('circle-check', 14) }}{{ is_solution ? ui_text('forum_unmark_solution') : ui_text('forum_mark_solution') }}</button></form>
                             {% endif %}
@@ -152,11 +152,11 @@
             {% if page < pages %}<a class="button button--secondary" href="{{ path('storefront_forum_topic',{id:topic.id,slug:topic.slug}) }}?page={{ page + 1 }}">{{ ui_text('next') }}</a>{% endif %}
         </nav>
     {% endif %}
-    {% if current_customer_id and not topic.is_locked %}<div class="fx-quick-reply"><div><strong>{{ ui_text('add_reply') }}</strong><p class="fx-muted">{{ ui_text('forum_hub_reply_hint') }}</p></div><button type="button" class="button button--primary" data-forum-quick-reply>{{ ui_icon('message-square',16) }} {{ ui_text('reply') }}</button></div>{% endif %}
+    {% if current_customer_id and not topic.is_locked and forum_rights.reply %}<div class="fx-quick-reply"><div><strong>{{ ui_text('add_reply') }}</strong><p class="fx-muted">{{ ui_text('forum_hub_reply_hint') }}</p></div><button type="button" class="button button--primary" data-forum-quick-reply>{{ ui_icon('message-square',16) }} {{ ui_text('reply') }}</button></div>{% endif %}
     {% if related_topics %}<section class="fx-main" aria-labelledby="fx-related-title"><h2 id="fx-related-title" class="fx-title">{{ ui_text('forum_hub_related') }}</h2><div class="fx-topics">{% for item in related_topics %}{% include '@storefront/forum/_topic_row.html.twig' with {topic:item,show_board:true} only %}{% endfor %}</div></section>{% endif %}
 </section>
 
-{% if app.user and not topic.is_locked %}
+{% if app.user and not topic.is_locked and forum_rights.reply %}
 <div class="modal" data-forum-compose data-forum-draft="{{ current_customer_id }}:topic:{{ topic.id }}" hidden aria-hidden="true">
     <div class="modal__backdrop" data-forum-compose-close></div>
     <section class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="forum-reply-title">

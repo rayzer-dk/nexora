@@ -1,12 +1,12 @@
 {% extends '@storefront/base.html.twig' %}{% set page_css = 'forum' %}
 {% block body %}
-<section class="fx shell">
+<section class="fx shell" data-forum-theme="{{ forum_experience.theme }}">
     <nav class="fx-crumbs" aria-label="{{ ui_text('navigation') }}"><a href="/forum">{{ ui_text('forum') }}</a>{% if board.parent_slug|default('') %}<span aria-hidden="true">{{ ui_icon('chevron-right', 14) }}</span><a href="{{ path('storefront_forum_board',{slug:board.parent_slug}) }}">{{ board.parent_name }}</a>{% endif %}<span aria-hidden="true">{{ ui_icon('chevron-right', 14) }}</span><span>{{ board.name }}</span></nav>
     <header class="fx-head">
         <div><span class="fx-eyebrow">{{ ui_text('forum_section') }}</span><h1 class="fx-category-heading"><span class="fx-category-icon" data-forum-color="{{ board.appearance_color }}">{{ ui_icon(board.appearance_icon,24) }}</span>{{ board.name }}</h1>{% if board.description %}<p>{{ board.description }}</p>{% endif %}</div>
         <div class="fx-head__actions">
             <form method="get" action="{{ path('storefront_forum_search') }}" class="fx-search"><input type="search" name="q" minlength="2" placeholder="{{ ui_text('forum_search_placeholder') }}" aria-label="{{ ui_text('forum_search') }}"><button class="button button--primary" type="submit">{{ ui_icon('search', 16) }}<span>{{ ui_text('forum_search') }}</span></button></form>
-            {% if app.user %}<button class="button button--primary" type="button" data-forum-compose-open>{{ ui_icon('plus', 16) }}<span>{{ ui_text('create_topic') }}</span></button>{% else %}<a class="button button--primary" href="{{ path('customer_login') }}">{{ ui_text('forum_sign_in_post') }}</a>{% endif %}
+            {% if app.user and forum_rights.topic %}<button class="button button--primary" type="button" data-forum-compose-open>{{ ui_icon('plus', 16) }}<span>{{ ui_text('create_topic') }}</span></button>{% elseif not app.user %}<a class="button button--primary" href="{{ path('customer_login') }}">{{ ui_text('forum_sign_in_post') }}</a>{% endif %}
         </div>
     </header>
 
