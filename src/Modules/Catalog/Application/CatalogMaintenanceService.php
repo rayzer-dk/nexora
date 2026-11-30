@@ -59,8 +59,9 @@ final readonly class CatalogMaintenanceService
         try {
             // Copy only genuine translations of this store. The writer has already seeded
             // fallback languages; saveProduct creates separate unique SEO routes.
+            $enabledLocales = array_column($this->translations->locales($storeId), 'code');
             foreach ($this->translations->productTexts($storeId, $sourceProductId) as $language => $texts) {
-                if (trim((string) ($texts['name'] ?? '')) === '') {
+                if (!in_array($language, $enabledLocales, true) || trim((string) ($texts['name'] ?? '')) === '') {
                     continue;
                 }
                 if ($language === $locale) {

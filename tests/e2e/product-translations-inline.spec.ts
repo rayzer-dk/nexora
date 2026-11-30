@@ -172,6 +172,15 @@ test('quick product creation keeps localized names and one shared price and stoc
   await form.locator('input[name="name"]').fill(mainName);
   await form.locator('input[name="price"]').fill('123.45');
   await form.locator('input[name="stock_quantity"]').fill('7');
+  const categories = form.locator('[data-multiselect]:has(input[name="category_ids[]"])');
+  await categories.locator('summary').click();
+  const checks = categories.locator('input[name="category_ids[]"]');
+  expect(await checks.count()).toBeGreaterThanOrEqual(2);
+  await checks.nth(0).check();
+  await checks.nth(1).check();
+  const primary = await checks.nth(1).inputValue();
+  await form.locator('[data-primary-category-select]').selectOption(primary);
+  await categories.locator('summary').click();
   const other = tabs.last();
   const code = (await other.getAttribute('data-lang-tab'))!;
   const locale = code.replace(/^lang-/, '');
@@ -190,4 +199,19 @@ test('quick product creation keeps localized names and one shared price and stoc
   await openProductTab(page, 'general');
   await page.locator('[data-lang-tab="' + code + '"]').click();
   await expect(page.locator('input[name="tr[' + locale + '][name]"]')).toHaveValue(translated);
+  await expect(page.locator('input[name="category_ids[]"]:checked')).toHaveCount(2);
+  await expect(page.locator('[data-primary-category-select]')).toHaveValue(primary);
+  const originalUrl = page.url();
+  const originalSku = await page.locator('input[name="sku"]').inputValue();
+  await Promise.all([
+    page.waitForURL(url => url.href !== originalUrl && /\/admin\/catalog\/products\/[^/]+\/edit/.test(url.pathname)),
+    page.locator('button[form="product-duplicate-form"]').click(),
+  ]);
+  await expectNoServerError(page);
+  expect(await page.locator('input[name="sku"]').inputValue()).not.toBe(originalSku);
+  await openProductTab(page, 'general');
+  await page.locator('[data-lang-tab="' + code + '"]').click();
+  await expect(page.locator('input[name="tr[' + locale + '][name]"]')).toHaveValue(translated);
+  await expect(page.locator('input[name="category_ids[]"]:checked')).toHaveCount(2);
+  await expect(page.locator('[data-primary-category-select]')).toHaveValue(primary);
 });
