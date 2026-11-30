@@ -341,8 +341,8 @@ final class ForumController extends AbstractController
                 }
             }
             $this->inbox->readPosts($context->storeId,$customerId,$visibleIds);
-            if ($page === $pages) {
-                $this->community->markRead($context->storeId, $id, $customerId);
+            if ($page === $pages && $visibleIds !== []) {
+                $this->community->markRead($context->storeId, $id, $customerId, max($visibleIds));
             }
         }
         return $this->render('@storefront/forum/topic.html.twig', [

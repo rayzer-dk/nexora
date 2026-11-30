@@ -35,6 +35,13 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await page.goto('/forum', { waitUntil: 'domcontentloaded' });
   await expectNoServerError(page);
   await expect(page.locator('.fx-board').first()).toBeVisible();
+  await expect(page.locator('[data-forum-notification-bar]')).toBeVisible();
+  const counters = await page.request.get('/forum/notifications/count');
+  expect(counters.ok()).toBeTruthy();
+  expect(await counters.json()).toEqual(expect.objectContaining({notifications:expect.any(Number),unread:expect.any(Number)}));
+  await page.goto('/forum/notifications');
+  await expect(page.locator('[data-forum-inbox]')).toBeVisible();
+  await expectNoServerError(page);
 
   await page.goto('/forum/t/1/welcome-demo', { waitUntil: 'domcontentloaded' });
   await expectNoServerError(page);
@@ -67,6 +74,13 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await richToggle.click();
   await expect(textarea).toBeVisible();
   await expect(textarea).toHaveValue('**hello**');
+  await textarea.fill('Color sample');
+  await textarea.evaluate((el: HTMLTextAreaElement) => { el.focus(); el.setSelectionRange(0, el.value.length); });
+  await dialog.locator('[data-fx-color="blue"]').click();
+  await expect(textarea).toHaveValue('[color=blue]Color sample[/color]');
+  await richToggle.click();
+  await expect(rich.locator('[data-fx-color="blue"]')).toHaveText('Color sample');
+  await richToggle.click();
   await dialog.locator('[data-forum-compose-close]').last().click();
   const bookmark = page.locator('[data-forum-bookmark]').first();
   await expect(bookmark).toHaveAttribute('aria-pressed','false');
@@ -84,6 +98,10 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await Promise.all([page.waitForLoadState('domcontentloaded'), page.locator('form.account-form button[type="submit"]').click()]);
   await expectNoServerError(page);
   await expect(page.locator('.fx-avatar-edit img.fx-avatar')).toHaveAttribute('src', /\/media\/forum\/avatars\/.+\.webp$/);
+  await expect(page.locator('input[name="avatar_preset"][value="fox"]')).toBeVisible();
+  await page.locator('input[name="avatar_preset"][value="fox"]').check();
+  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('form.account-form button[type="submit"]').click()]);
+  await expect(page.locator('.fx-avatar-edit img.fx-avatar')).toHaveAttribute('src','/assets/forum-avatars/fox.svg');
 
   // A new topic can carry a picture and a poll (it still waits for moderation).
   await page.goto('/forum/general', { waitUntil: 'domcontentloaded' });

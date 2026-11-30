@@ -54,8 +54,8 @@ final readonly class ForumInboxService
     {
         $offset = (max(1, min(1000, $page)) - 1) * 30;
         return $this->db->fetchAllAssociative(
-            "SELECT n.kind,n.read_at,n.created_at,p.id AS post_id,p.customer_id AS author_id,LEFT(p.body_text,240) AS excerpt,t.id AS topic_id,t.title,t.slug,COALESCE(NULLIF((SELECT fp.nickname FROM mc_forum_profile fp WHERE fp.customer_id=p.customer_id AND fp.store_id=b.store_id LIMIT 1),''),CASE WHEN p.customer_id IS NOT NULL THEN CONCAT('member-',p.customer_id) ELSE p.author_name END) AS author_name,
-            (SELECT COUNT(*) FROM mc_forum_post pp WHERE pp.topic_id=t.id AND pp.status='published' AND pp.id<=p.id) AS position FROM mc_forum_inbox n" . self::VISIBLE . " ORDER BY n.created_at DESC,n.post_id DESC LIMIT 31 OFFSET {$offset}", [$customerId,$storeId],
+            "SELECT n.kind,n.read_at,n.created_at,p.id AS post_id,p.customer_id AS author_id,LEFT(p.body_text,240) AS excerpt,t.id AS topic_id,t.title,t.slug,COALESCE(NULLIF((SELECT fp.nickname FROM mc_forum_profile fp WHERE fp.customer_id=p.customer_id AND fp.store_id=b.store_id LIMIT 1),''),CASE WHEN p.customer_id IS NOT NULL THEN CONCAT('member-',LOWER(SUBSTRING(SHA2(c.public_id,256),1,12)),'-',LOWER(CONV(c.id,10,36))) ELSE p.author_name END) AS author_name,
+            (SELECT COUNT(*) FROM mc_forum_post pp WHERE pp.topic_id=t.id AND pp.status='published' AND pp.id<=p.id) AS position FROM mc_forum_inbox n" . str_replace(' WHERE n.customer_id=', ' LEFT JOIN mc_customer c ON c.id=p.customer_id WHERE n.customer_id=', self::VISIBLE) . " ORDER BY n.created_at DESC,n.post_id DESC LIMIT 31 OFFSET {$offset}", [$customerId,$storeId],
         );
     }
 

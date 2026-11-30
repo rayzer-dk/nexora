@@ -21,6 +21,17 @@ final class ForumFormatterTest extends TestCase
         self::assertStringContainsString('<ol><li>first</li><li>second</li></ol>', $html);
     }
 
+    public function testOnlyWhitelistedStylesBecomeHtml(): void
+    {
+        $html = (new ForumFormatter())->toHtml('[color=blue]blue[/color] [u]line[/u] [highlight]marked[/highlight] [note]important[/note] [color=red;position:fixed]bad[/color]');
+        self::assertStringContainsString('<span data-fx-color="blue">blue</span>', $html);
+        self::assertStringContainsString('<u>line</u>', $html);
+        self::assertStringContainsString('<mark data-fx-mark="highlight">marked</mark>', $html);
+        self::assertStringContainsString('<span data-fx-mark="note">important</span>', $html);
+        self::assertStringNotContainsString('data-fx-color="red;', $html);
+        self::assertStringNotContainsString('<span style=', $html);
+    }
+
     public function testNoMarkupOrScriptSurvives(): void
     {
         $html = (new ForumFormatter())->toHtml('<script>alert(1)</script> <img src=x onerror=alert(1)> [a](javascript:alert(1)) [b](https://example.com/"onmouseover="x)');

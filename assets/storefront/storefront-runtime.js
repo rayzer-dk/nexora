@@ -205,18 +205,20 @@ function initForumCompose() {
   const firstInput = q('input[name="title"],textarea[name="body"]', modal);
   const draftBody = q('textarea[name="body"]', modal);
   const draftTitle = q('input[name="title"]', modal);
+  const draftReply = q('input[name="reply_to_post_id"]', modal);
   const draftKey = modal.dataset.forumDraft ? 'mc.forum.draft:' + modal.dataset.forumDraft : '';
   const counter = q('[data-forum-count]', modal);
   const saveDraft = () => {
     if (counter && draftBody) counter.textContent = draftBody.value.length + ' / ' + draftBody.maxLength;
     if (!draftKey || !draftBody) return;
-    try { window.sessionStorage.setItem(draftKey, JSON.stringify({body:draftBody.value,title:draftTitle?.value || ''})); } catch (_) { /* storage is optional */ }
+    try { window.sessionStorage.setItem(draftKey, JSON.stringify({body:draftBody.value,title:draftTitle?.value || '',replyTo:draftReply?.value || '0'})); } catch (_) { /* storage is optional */ }
   };
   if (draftKey && draftBody) {
     try {
       const saved = JSON.parse(window.sessionStorage.getItem(draftKey) || 'null');
       if (saved && typeof saved.body === 'string') draftBody.value = saved.body.slice(0,20000);
       if (saved && draftTitle && typeof saved.title === 'string') draftTitle.value = saved.title.slice(0,240);
+      if (saved && draftReply && /^\d+$/.test(saved.replyTo || '')) draftReply.value = saved.replyTo;
     } catch (_) { /* ignore unavailable storage */ }
     saveDraft();
     draftBody.addEventListener('input', saveDraft);
@@ -224,6 +226,7 @@ function initForumCompose() {
     q('[data-forum-clear-draft]', modal)?.addEventListener('click', () => {
       draftBody.value = '';
       if (draftTitle) draftTitle.value = '';
+      if (draftReply) draftReply.value = '0';
       draftBody.dispatchEvent(new Event('input', { bubbles: true }));
       draftBody.focus();
     });

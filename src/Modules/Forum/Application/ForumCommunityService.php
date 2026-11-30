@@ -95,21 +95,24 @@ final readonly class ForumCommunityService
         return is_array($row) ? $row : null;
     }
 
-    public function markRead(int $storeId, int $topicId, int $customerId): void
+    public function markRead(int $storeId, int $topicId, int $customerId, ?int $throughPostId = null): void
     {
         $this->assertTopicInStore($storeId, $topicId);
-        $lastPostId = $this->connection->fetchOne(
-            "SELECT MAX(p.id) FROM mc_forum_post p
+        $last = $this->connection->fetchAssociative(
+            "SELECT p.id,COALESCE(p.published_at,p.created_at) AS seen_at FROM mc_forum_post p
              JOIN mc_forum_topic t ON t.id=p.topic_id
              JOIN mc_forum_board b ON b.id=t.board_id
-             WHERE p.topic_id=? AND p.status='published' AND t.status='published' AND b.store_id=?",
-            [$topicId, $storeId],
+             WHERE p.topic_id=? AND p.status='published' AND t.status='published' AND b.store_id=? AND p.id<=? ORDER BY p.id DESC LIMIT 1",
+            [$topicId, $storeId, $throughPostId ?? PHP_INT_MAX],
         );
+        if (!is_array($last)) {
+            return;
+        }
         $this->connection->executeStatement(
             "INSERT INTO mc_forum_topic_read(topic_id,customer_id,last_read_post_id,read_at)
              VALUES (?,?,?,?)
-             ON DUPLICATE KEY UPDATE last_read_post_id=VALUES(last_read_post_id),read_at=VALUES(read_at)",
-            [$topicId, $customerId, $lastPostId !== false && $lastPostId !== null ? (int) $lastPostId : null, $this->now()],
+             ON DUPLICATE KEY UPDATE last_read_post_id=GREATEST(COALESCE(last_read_post_id,0),VALUES(last_read_post_id)),read_at=GREATEST(read_at,VALUES(read_at))",
+            [$topicId, $customerId, (int)$last['id'], (string)$last['seen_at']],
         );
     }
 
