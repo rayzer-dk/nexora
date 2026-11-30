@@ -1706,4 +1706,11 @@ return [
     'forum_hub_all_categories' => 'Усі розділи',
     'forum_hub_filter' => 'Фільтр',
     'forum_hub_page' => 'Сторінка',
+    'forum_hub_messages' => 'Особисті повідомлення',
+    'forum_hub_draft' => 'Чернетка зберігається в цій вкладці',
+    'forum_hub_clear_draft' => 'Очистити чернетку',
+    'forum_hub_first_post' => 'Перший допис на сторінці',
+    'forum_hub_last_post' => 'Останній допис на сторінці',
+    'forum_hub_reply_hint' => 'Долучіться до обговорення.',
+    'forum_hub_related' => 'Схожі обговорення',
 ];

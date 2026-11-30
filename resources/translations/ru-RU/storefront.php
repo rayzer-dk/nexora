@@ -1706,4 +1706,11 @@ return [
     'forum_hub_all_categories' => 'Все разделы',
     'forum_hub_filter' => 'Фильтр',
     'forum_hub_page' => 'Страница',
+    'forum_hub_messages' => 'Личные сообщения',
+    'forum_hub_draft' => 'Черновик сохраняется в этой вкладке',
+    'forum_hub_clear_draft' => 'Очистить черновик',
+    'forum_hub_first_post' => 'Первое сообщение на странице',
+    'forum_hub_last_post' => 'Последнее сообщение на странице',
+    'forum_hub_reply_hint' => 'Присоединяйтесь к обсуждению.',
+    'forum_hub_related' => 'Похожие обсуждения',
 ];

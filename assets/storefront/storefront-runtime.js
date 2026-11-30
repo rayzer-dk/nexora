@@ -141,6 +141,7 @@ function initForumToolbar() {
       textarea.setRangeText(text, from, to, 'end');
       textarea.focus();
       textarea.setSelectionRange(selectFrom, selectTo);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
     };
     bar.addEventListener('click', (event) => {
       const button = event.target.closest('button');
@@ -169,10 +170,40 @@ function initForumToolbar() {
 function initForumCompose() {
   const modal = q('[data-forum-compose]');
   if (!modal) return;
-  const openers = qa('[data-forum-compose-open]');
+  const openers = qa('[data-forum-compose-open], [data-forum-quick-reply]');
   const closers = qa('[data-forum-compose-close]', modal);
-  const firstInput = q('input:not([type="hidden"]),textarea', modal);
+  const firstInput = q('input[name="title"],textarea[name="body"]', modal);
+  const draftBody = q('textarea[name="body"]', modal);
+  const draftTitle = q('input[name="title"]', modal);
+  const draftKey = modal.dataset.forumDraft ? 'mc.forum.draft:' + modal.dataset.forumDraft : '';
+  const counter = q('[data-forum-count]', modal);
+  const saveDraft = () => {
+    if (counter && draftBody) counter.textContent = draftBody.value.length + ' / ' + draftBody.maxLength;
+    if (!draftKey || !draftBody) return;
+    try { window.sessionStorage.setItem(draftKey, JSON.stringify({body:draftBody.value,title:draftTitle?.value || ''})); } catch (_) { /* storage is optional */ }
+  };
+  if (draftKey && draftBody) {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(draftKey) || 'null');
+      if (saved && typeof saved.body === 'string') draftBody.value = saved.body.slice(0,20000);
+      if (saved && draftTitle && typeof saved.title === 'string') draftTitle.value = saved.title.slice(0,240);
+    } catch (_) { /* ignore unavailable storage */ }
+    saveDraft();
+    draftBody.addEventListener('input', saveDraft);
+    draftTitle?.addEventListener('input', saveDraft);
+    q('[data-forum-clear-draft]', modal)?.addEventListener('click', () => {
+      draftBody.value = '';
+      if (draftTitle) draftTitle.value = '';
+      saveDraft();
+      draftBody.focus();
+    });
+    q('form', modal)?.addEventListener('submit', () => {
+      try { window.sessionStorage.removeItem(draftKey); } catch (_) { /* storage is optional */ }
+    });
+  }
+  let previousFocus = null;
   const open = () => {
+    previousFocus = document.activeElement;
     modal.hidden = false;
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('has-storefront-modal');
@@ -183,9 +214,10 @@ function initForumCompose() {
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('has-storefront-modal');
-    window.setTimeout(() => { modal.hidden = true; }, 180);
+    window.setTimeout(() => { modal.hidden = true; previousFocus?.focus(); }, 180);
   };
   openers.forEach((button) => button.addEventListener('click', open));
+  if (modal.hasAttribute('data-forum-auto-open')) open();
   qa('[data-forum-quote]').forEach((button) => {
     button.addEventListener('click', () => {
       const textarea = q('textarea[name="body"]', modal);
@@ -199,6 +231,7 @@ function initForumCompose() {
       open();
       textarea.focus();
       textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      saveDraft();
     });
   });
   closers.forEach((button) => button.addEventListener('click', close));

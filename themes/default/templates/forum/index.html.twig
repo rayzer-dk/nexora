@@ -17,7 +17,7 @@
                 <h2>{{ ui_text('forum_hub_categories') }}</h2>
                 {% for category in boards %}<a class="{{ category.parent_id ? 'fx-hub-child' : '' }}" href="{{ path('storefront_forum_board',{slug:category.slug}) }}">{{ ui_icon('folder',16) }}<span>{{ category.name }}</span><small>{{ category.topic_count }}</small></a>{% endfor %}
                 <a href="{{ path('storefront_forum_rules') }}">{{ ui_icon('shield-check',16) }}<span>{{ ui_text('forum_rules_link') }}</span></a>
-                {% if is_forum_member %}<a href="{{ path('storefront_forum_following') }}">{{ ui_icon('star',16) }}<span>{{ ui_text('forum_favorites') }}</span></a>{% endif %}
+                {% if is_forum_member %}<a href="{{ path('storefront_forum_profile') }}">{{ ui_icon('user',16) }}<span>{{ ui_text('forum_profile') }}</span></a><a href="{{ path('storefront_forum_messages') }}">{{ ui_icon('message-circle',16) }}<span>{{ ui_text('forum_hub_messages') }}</span></a>{% endif %}
             </nav>
         </aside>
         <div class="fx-main fx-hub-main">

@@ -66,6 +66,7 @@
     </details>
     {% endif %}
 
+    <div class="fx-discussion-nav" aria-label="{{ ui_text('navigation') }}"><span>{{ ui_text('forum_hub_page') }} {{ page }} / {{ pages }}</span>{% if posts %}<a href="#post-{{ (posts|first).id }}">{{ ui_text('forum_hub_first_post') }}</a><a href="#post-{{ (posts|last).id }}">{{ ui_text('forum_hub_last_post') }}</a>{% endif %}</div>
     <div class="fx-posts">
         {% for post in posts %}
             {% if post.status == 'hidden' %}
@@ -142,10 +143,12 @@
             {% if page < pages %}<a class="button button--secondary" href="{{ path('storefront_forum_topic',{id:topic.id,slug:topic.slug}) }}?page={{ page + 1 }}">{{ ui_text('next') }}</a>{% endif %}
         </nav>
     {% endif %}
+    {% if current_customer_id and not topic.is_locked %}<div class="fx-quick-reply"><div><strong>{{ ui_text('add_reply') }}</strong><p class="fx-muted">{{ ui_text('forum_hub_reply_hint') }}</p></div><button type="button" class="button button--primary" data-forum-quick-reply>{{ ui_icon('message-square',16) }} {{ ui_text('reply') }}</button></div>{% endif %}
+    {% if related_topics %}<section class="fx-main" aria-labelledby="fx-related-title"><h2 id="fx-related-title" class="fx-title">{{ ui_text('forum_hub_related') }}</h2><div class="fx-topics">{% for item in related_topics %}{% include '@storefront/forum/_topic_row.html.twig' with {topic:item,show_board:true} only %}{% endfor %}</div></section>{% endif %}
 </section>
 
 {% if app.user and not topic.is_locked %}
-<div class="modal" data-forum-compose hidden aria-hidden="true">
+<div class="modal" data-forum-compose data-forum-draft="{{ current_customer_id }}:topic:{{ topic.id }}" hidden aria-hidden="true">
     <div class="modal__backdrop" data-forum-compose-close></div>
     <section class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="forum-reply-title">
         <button class="modal__close button button--ghost button--icon" type="button" data-forum-compose-close aria-label="{{ ui_text('close') }}" title="{{ ui_text('close') }}">{{ ui_icon('x', 20) }}</button>
@@ -154,7 +157,7 @@
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_reply_' ~ topic.id) }}"><input type="hidden" name="rendered_at" value="{{ form_rendered_at }}">
             <label class="forum-honeypot" aria-hidden="true">{{ ui_text('company') }}<input name="company" tabindex="-1" autocomplete="off"></label>
             <label class="fx-editor"><span>{{ ui_text('message') }}</span>{% include '@storefront/forum/_toolbar.html.twig' %}<textarea name="body" required minlength="3" maxlength="20000" rows="8"></textarea></label>
-            <small class="fx-muted">{{ ui_text('forum_format_hint') }}</small>
+            <small class="fx-muted">{{ ui_text('forum_format_hint') }}</small><div class="fx-composer-info"><small>{{ ui_text('forum_hub_draft') }}</small><span data-forum-count>0 / 20000</span><button type="button" class="fx-act" data-forum-clear-draft>{{ ui_text('forum_hub_clear_draft') }}</button></div>
             <label class="fx-file"><span>{{ ui_text('forum_attach_images') }}</span><input type="file" name="images[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
             {% include '@storefront/components/captcha.html.twig' with {form:'forum'} only %}<div class="modal__actions"><button class="button button--secondary" type="button" data-forum-compose-close>{{ ui_text('cancel') }}</button><button class="button button--primary" type="submit">{{ ui_text('send_for_moderation') }}</button></div>
         </form>
