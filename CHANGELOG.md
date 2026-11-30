@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 4.0.25 — release candidate
+
+- Merchant usability, product duplication, primary category canonical URLs, and guided onboarding.
+- Indexed catalog import, background queue, mapped-field and SKU price-only update policies.
+- Align release metadata and enable the complete 16-workflow release gate; publication requires successful CI.
+
 ## 4.0.23 — in development
 
 - Add live browser performance audit on desktop and throttled mobile networks, including cold/warm navigation and cache isolation checks.
