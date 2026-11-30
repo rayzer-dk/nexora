@@ -16,13 +16,57 @@ final readonly class CatalogCsvService
     private const MAX_IMPORT_ROWS=10000;
     public function __construct(private Connection $db,private ProductWriter $writer,private ProductEditQueryInterface $query){}
 
+    private const EXPORT_FIELDS = ['public_id','sku','name','status','product_type','price','currency','stock_quantity','unit_code','gtin','mpn','brand_id','brand','category_ids','category_names','slug','url','short_description','description','h1','meta_title','meta_description','image','images'];
+
+    /** @param list<string>|null $selected @return list<string> */
+    public static function exportFields(?array $selected = null): array
+    {
+        if ($selected === null) return self::EXPORT_FIELDS;
+        if ($selected === [] || array_diff($selected, self::EXPORT_FIELDS) !== []) {
+            throw new \InvalidArgumentException('Invalid CSV export columns.');
+        }
+        return array_values(array_intersect(self::EXPORT_FIELDS, $selected));
+    }
+
     public function exportProducts(int $storeId,int $marketId,string $locale): string
     {
-        $rows=$this->db->fetchAllAssociative("SELECT p.id,p.public_id,p.status,p.product_type,p.brand_id,b.name brand_name,pt.name,pt.short_description,pt.description,v.sku,v.gtin,v.mpn,v.sale_unit_code,pr.amount_minor,pr.currency,COALESCE((SELECT sl.stocked_quantity FROM mc_variant_inventory_item vii JOIN mc_stock_level sl ON sl.inventory_item_id=vii.inventory_item_id JOIN mc_market_inventory_location mil ON mil.location_id=sl.location_id AND mil.market_id=? WHERE vii.variant_id=v.id ORDER BY mil.priority,sl.location_id LIMIT 1),'0.000000') stock_quantity,GROUP_CONCAT(pc.category_id ORDER BY pc.is_primary DESC,pc.sort_order,pc.category_id SEPARATOR '|') category_ids,sr.slug,sr.path,pt.h1,pt.meta_title,pt.meta_description,(SELECT GROUP_CONCAT(ma.storage_key ORDER BY (pm.role='primary') DESC,pm.sort_order SEPARATOR '|') FROM mc_product_media pm JOIN mc_media_asset ma ON ma.id=pm.media_asset_id WHERE pm.product_id=p.id AND pm.role IN ('primary','gallery')) image_keys,(SELECT GROUP_CONCAT(ct.name ORDER BY pc2.is_primary DESC,pc2.sort_order SEPARATOR ' | ') FROM mc_product_category pc2 JOIN mc_category_translation ct ON ct.category_id=pc2.category_id AND ct.store_id=? AND ct.locale=? WHERE pc2.product_id=p.id) category_names FROM mc_product p JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=? AND pt.locale=? JOIN mc_product_variant v ON v.product_id=p.id AND v.sort_order=0 LEFT JOIN mc_brand b ON b.id=p.brand_id LEFT JOIN mc_price pr ON pr.id=(SELECT p2.id FROM mc_price p2 WHERE p2.variant_id=v.id AND p2.store_id=? AND p2.market_id=? AND p2.customer_group='default' AND p2.price_list_id IS NULL AND p2.max_quantity IS NULL AND p2.starts_at IS NULL AND p2.ends_at IS NULL ORDER BY p2.priority,p2.id DESC LIMIT 1) LEFT JOIN mc_product_category pc ON pc.product_id=p.id LEFT JOIN mc_seo_route sr ON sr.store_id=? AND sr.locale=? AND sr.entity_type='product' AND sr.entity_public_id=p.public_id GROUP BY p.id,p.public_id,p.status,p.product_type,p.brand_id,b.name,pt.name,pt.short_description,pt.description,v.sku,v.gtin,v.mpn,v.sale_unit_code,pr.amount_minor,pr.currency,sr.slug,sr.path,pt.h1,pt.meta_title,pt.meta_description ORDER BY p.id",[$marketId,$storeId,$locale,$storeId,$storeId,$locale,$storeId,$marketId,$storeId,$locale]);
-        $fp=fopen('php://temp','w+'); if($fp===false)throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.f354cf4cb532'));
-        fwrite($fp,"\xEF\xBB\xBF"); fputcsv($fp,['public_id','sku','name','status','product_type','price','currency','stock_quantity','unit_code','gtin','mpn','brand_id','brand','category_ids','category_names','slug','url','short_description','description','h1','meta_title','meta_description','image','images'],',','"','');
-        foreach($rows as $r){fputcsv($fp,[Uuid::fromBinary((string)$r['public_id'])->toRfc4122(),$r['sku'],$r['name'],$r['status'],$r['product_type'],number_format(((int)($r['amount_minor']??0))/100,2,'.',''),$r['currency']??$this->marketCurrency($storeId,$marketId),$r['stock_quantity'],$r['sale_unit_code'],$r['gtin'],$r['mpn'],$r['brand_id'],$r['brand_name'],$r['category_ids'],$r['category_names'],$r['slug'],$r['path']!==null&&$r['path']!==''?'/'.ltrim((string)$r['path'],'/'):'',$r['short_description'],$r['description'],$r['h1'],$r['meta_title'],$r['meta_description'],$this->exportImages((string)($r['image_keys']??''),false),$this->exportImages((string)($r['image_keys']??''),true)],',','"','');}
-        rewind($fp); $csv=stream_get_contents($fp); fclose($fp); return is_string($csv)?$csv:'';
+        $fp = fopen('php://temp', 'w+');
+        if ($fp === false) throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.f354cf4cb532'));
+        try {
+            $this->writeProductsCsv($fp, $storeId, $marketId, $locale, self::EXPORT_FIELDS);
+            rewind($fp);
+            $csv = stream_get_contents($fp);
+            return is_string($csv) ? $csv : '';
+        } finally {
+            fclose($fp);
+        }
+    }
+
+    /**
+     * @param resource $fp
+     * @param list<string> $fields
+     */
+    public function writeProductsCsv($fp, int $storeId, int $marketId, string $locale, array $fields): void
+    {
+        $fields = self::exportFields($fields);
+        $positions = array_flip(self::EXPORT_FIELDS);
+        $indexes = array_map(static fn(string $field): int => $positions[$field], $fields);
+        fwrite($fp, "\xEF\xBB\xBF");
+        fputcsv($fp, $fields, ',', '"', '');
+        $after = 0;
+        $ceiling = (int) $this->db->fetchOne('SELECT COALESCE(MAX(product_id),0) FROM mc_store_product WHERE store_id=?', [$storeId]);
+        $fallbackCurrency = null;
+        while ($after < $ceiling) {
+            $ids = $this->db->fetchFirstColumn('SELECT product_id FROM mc_store_product WHERE store_id=? AND product_id>? AND product_id<=? ORDER BY product_id LIMIT 500', [$storeId, $after, $ceiling]);
+            if ($ids === []) break;
+            $last = (int) end($ids);
+            $rows=$this->db->fetchAllAssociative("SELECT p.id,p.public_id,p.status,p.product_type,p.brand_id,b.name brand_name,pt.name,pt.short_description,pt.description,v.sku,v.gtin,v.mpn,v.sale_unit_code,pr.amount_minor,pr.currency,COALESCE((SELECT sl.stocked_quantity FROM mc_variant_inventory_item vii JOIN mc_stock_level sl ON sl.inventory_item_id=vii.inventory_item_id JOIN mc_market_inventory_location mil ON mil.location_id=sl.location_id AND mil.market_id=? WHERE vii.variant_id=v.id ORDER BY mil.priority,sl.location_id LIMIT 1),'0.000000') stock_quantity,GROUP_CONCAT(pc.category_id ORDER BY pc.is_primary DESC,pc.sort_order,pc.category_id SEPARATOR '|') category_ids,sr.slug,sr.path,pt.h1,pt.meta_title,pt.meta_description,(SELECT GROUP_CONCAT(ma.storage_key ORDER BY (pm.role='primary') DESC,pm.sort_order SEPARATOR '|') FROM mc_product_media pm JOIN mc_media_asset ma ON ma.id=pm.media_asset_id WHERE pm.product_id=p.id AND pm.role IN ('primary','gallery')) image_keys,(SELECT GROUP_CONCAT(ct.name ORDER BY pc2.is_primary DESC,pc2.sort_order SEPARATOR ' | ') FROM mc_product_category pc2 JOIN mc_category_translation ct ON ct.category_id=pc2.category_id AND ct.store_id=? AND ct.locale=? WHERE pc2.product_id=p.id) category_names FROM mc_product p JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=? AND pt.locale=? JOIN mc_product_variant v ON v.product_id=p.id AND v.sort_order=0 LEFT JOIN mc_brand b ON b.id=p.brand_id LEFT JOIN mc_price pr ON pr.id=(SELECT p2.id FROM mc_price p2 WHERE p2.variant_id=v.id AND p2.store_id=? AND p2.market_id=? AND p2.customer_group='default' AND p2.price_list_id IS NULL AND p2.max_quantity IS NULL AND p2.starts_at IS NULL AND p2.ends_at IS NULL ORDER BY p2.priority,p2.id DESC LIMIT 1) LEFT JOIN mc_product_category pc ON pc.product_id=p.id LEFT JOIN mc_seo_route sr ON sr.store_id=? AND sr.locale=? AND sr.entity_type='product' AND sr.entity_public_id=p.public_id WHERE p.id>? AND p.id<=? GROUP BY p.id,p.public_id,p.status,p.product_type,p.brand_id,b.name,pt.name,pt.short_description,pt.description,v.sku,v.gtin,v.mpn,v.sale_unit_code,pr.amount_minor,pr.currency,sr.slug,sr.path,pt.h1,pt.meta_title,pt.meta_description ORDER BY p.id",[$marketId,$storeId,$locale,$storeId,$storeId,$locale,$storeId,$marketId,$storeId,$locale,$after,$last]);
+            foreach ($rows as $r) {
+                $values = [Uuid::fromBinary((string)$r['public_id'])->toRfc4122(),$r['sku'],$r['name'],$r['status'],$r['product_type'],number_format(((int)($r['amount_minor']??0))/100,2,'.',''),$r['currency']??($fallbackCurrency ??= $this->marketCurrency($storeId,$marketId)),$r['stock_quantity'],$r['sale_unit_code'],$r['gtin'],$r['mpn'],$r['brand_id'],$r['brand_name'],$r['category_ids'],$r['category_names'],$r['slug'],$r['path']!==null&&$r['path']!==''?'/'.ltrim((string)$r['path'],'/'):'',$r['short_description'],$r['description'],$r['h1'],$r['meta_title'],$r['meta_description'],$this->exportImages((string)($r['image_keys']??''),false),$this->exportImages((string)($r['image_keys']??''),true)];
+                fputcsv($fp, array_map(static fn(int $index) => $values[$index], $indexes), ',', '"', '');
+            }
+            $after = $last;
+        }
     }
 
     public function exportProductsMultilingual(int $storeId,int $marketId): string

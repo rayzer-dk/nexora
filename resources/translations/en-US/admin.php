@@ -7016,4 +7016,7 @@ return [
     'admin.forum.experience.action_react' => 'React and vote',
     'admin.forum.experience.action_message' => 'Private messages',
     'admin.forum.experience.error' => 'Could not save settings.',
+    'admin.import.export.selected_fields' => 'Choose export fields',
+    'admin.import.export.selected_hint' => 'Select the CSV columns to export. SKU and price are selected by default.',
+    'admin.import.export.selected_download' => 'Download selected fields',
 ];

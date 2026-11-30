@@ -7011,4 +7011,7 @@ return [
     'admin.forum.experience.action_react' => 'Реакції та голоси',
     'admin.forum.experience.action_message' => 'Особисті повідомлення',
     'admin.forum.experience.error' => 'Не вдалося зберегти налаштування.',
+    'admin.import.export.selected_fields' => 'Вибір полів експорту',
+    'admin.import.export.selected_hint' => 'Виберіть потрібні стовпці CSV. За замовчуванням вибрано SKU та ціну.',
+    'admin.import.export.selected_download' => 'Завантажити вибрані поля',
 ];

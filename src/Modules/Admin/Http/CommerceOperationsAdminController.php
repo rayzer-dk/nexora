@@ -22,6 +22,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class CommerceOperationsAdminController extends AbstractController
@@ -240,7 +241,7 @@ final class CommerceOperationsAdminController extends AbstractController
             try{$report=$request->request->get('mode')==='apply'?$this->csv->import($file->getPathname(),$context->storeId,$context->marketId,$context->locale):$this->csv->preview($file->getPathname(),$context->storeId,$context->marketId,$context->locale);}
             catch(\Throwable $e){$this->addFlash('error',$e instanceof \DomainException?$e->getMessage():\Commerce\Core\I18n\CanonicalUiText::get('php.modules.admin.http.commerceoperationsadmincontroller.csv_ne_vdalosia_obrobyty'));}
         }
-        return $this->render('@storefront/admin/commerce/import_export.html.twig',['report'=>$report]);
+        return $this->render('@storefront/admin/commerce/import_export.html.twig',['report'=>$report,'export_fields'=>CatalogCsvService::exportFields()]);
     }
 
     #[Route('/admin/commerce/import-wizard', name:'admin_commerce_import_wizard', methods:['GET','POST'])]
@@ -297,8 +298,29 @@ final class CommerceOperationsAdminController extends AbstractController
     #[Route('/admin/commerce/export/products.csv', name:'admin_commerce_export_products', methods:['GET'])]
     public function exportProducts(Request $request): Response
     {
-        $context=$this->contexts->resolve($request);$csv=$this->csv->exportProducts($context->storeId,$context->marketId,$context->locale);
-        return new Response($csv,200,['Content-Type'=>'text/csv; charset=UTF-8','Content-Disposition'=>'attachment; filename="products-'.gmdate('Ymd-His').'.csv"','X-Content-Type-Options'=>'nosniff']);
+        $context = $this->contexts->resolve($request);
+        $selected = null;
+        if ($request->query->has('fields') || $request->query->has('selected')) {
+            $selected = $request->query->all('fields');
+            foreach ($selected as $field) {
+                if (!is_string($field)) return new Response('', 400);
+            }
+            $selected = array_values($selected);
+        }
+        try {
+            $fields = CatalogCsvService::exportFields($selected);
+        } catch (\InvalidArgumentException) {
+            return new Response('', 400);
+        }
+        return new StreamedResponse(function () use ($context, $fields): void {
+            $fp = fopen('php://output', 'wb');
+            if ($fp === false) throw new \RuntimeException('Unable to open CSV output.');
+            try {
+                $this->csv->writeProductsCsv($fp, $context->storeId, $context->marketId, $context->locale, $fields);
+            } finally {
+                fclose($fp);
+            }
+        }, 200, ['Content-Type'=>'text/csv; charset=UTF-8','Content-Disposition'=>'attachment; filename="products-'.gmdate('Ymd-His').'.csv"','X-Content-Type-Options'=>'nosniff','Cache-Control'=>'private, no-store']);
     }
 
     #[Route('/admin/commerce/export/products-multilingual.csv', name:'admin_commerce_export_products_multilingual', methods:['GET'])]

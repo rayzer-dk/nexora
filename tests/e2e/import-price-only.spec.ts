@@ -44,4 +44,12 @@ test('price-only import skips bad rows and missing SKUs, retains stock and name,
   const afterB=await read(b);
   expect(afterA).toEqual(beforeA.map((v,i)=>i===5?'11.25':v));
   expect(afterB).toEqual(beforeB.map((v,i)=>i===5?'22.50':v));
+  const selected = await page.request.get('/admin/commerce/export/products.csv?fields%5B%5D=sku&fields%5B%5D=price');
+  expect(selected.ok()).toBeTruthy();
+  const exported = (await selected.text()).replace(/^\uFEFF/, '').split(/\r?\n/);
+  expect(exported[0]).toBe('sku,price');
+  expect(exported).toContain(a + ',11.25');
+  expect(exported).toContain(b + ',22.50');
+  const rejected = await page.request.get('/admin/commerce/export/products.csv?fields%5B%5D=unknown_field');
+  expect(rejected.status()).toBe(400);
 });

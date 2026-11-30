@@ -7010,4 +7010,7 @@ return [
     'admin.forum.experience.action_react' => 'Реакции и голоса',
     'admin.forum.experience.action_message' => 'Личные сообщения',
     'admin.forum.experience.error' => 'Не удалось сохранить настройки.',
+    'admin.import.export.selected_fields' => 'Выбор полей экспорта',
+    'admin.import.export.selected_hint' => 'Выберите нужные столбцы CSV. По умолчанию выбраны SKU и цена.',
+    'admin.import.export.selected_download' => 'Скачать выбранные поля',
 ];
