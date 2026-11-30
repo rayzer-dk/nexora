@@ -91,7 +91,7 @@ final readonly class UniversalCatalogImportService
     }
 
     /** @param array<string,string> $mapping @return array<string,mixed> */
-    public function process(string $token, array $mapping, int $storeId, int $marketId, string $locale, bool $apply, int $offset = 0, ?int $limit = null, bool $background = false): array
+    public function process(string $token, array $mapping, int $storeId, int $marketId, string $locale, bool $apply, int $offset = 0, ?int $limit = null, bool $background = false, ?array $updateFields = null): array
     {
         if (preg_match('/^[a-f0-9]{40}$/D', $token)!==1) throw new \DomainException(CanonicalUiText::get('import.universal.error.token'));
         $dir=rtrim($this->projectDir,'/\\').'/var/import-staging';
@@ -137,11 +137,13 @@ final readonly class UniversalCatalogImportService
         fputcsv($fh,$targets,',','"','');
         $count=0;foreach($rows as $row){if(++$count>self::MAX_ROWS)break;$out=[];foreach($targets as $target){if(isset($clean[$target])){$source=$clean[$target];$out[]=(string)($row[$index[$source]]??'');continue;}$source=$baseLocaleFields[$target]??'';$out[]=$source!==''?(string)($row[$index[$source]]??''):'';}fputcsv($fh,$out,',','"','');}fclose($fh);
         try{
-            $result=$apply?$this->catalogCsv->import($tmp,$storeId,$marketId,$locale):$this->catalogCsv->preview($tmp,$storeId,$marketId,$locale);
+            $result=$apply?$this->catalogCsv->import($tmp,$storeId,$marketId,$locale,$updateFields):$this->catalogCsv->preview($tmp,$storeId,$marketId,$locale,$updateFields);
             if($apply && $ml!==[]){
+                $eligible=array_fill_keys($result['created_skus']??[],true);
+                if($updateFields===null||in_array('translations',$updateFields,true))$eligible+=array_fill_keys($result['updated_skus']??[],true);
                 foreach($rows as $row){
                     $skuSource=$clean['sku']??''; if($skuSource===''||!isset($index[$skuSource]))continue;
-                    $sku=trim((string)($row[$index[$skuSource]]??'')); if($sku==='')continue;
+                    $sku=trim((string)($row[$index[$skuSource]]??'')); if($sku===''||!isset($eligible[$sku]))continue;
                     foreach($ml as $loc=>$fields){
                         $data=[]; foreach($fields as $field=>$header){$data[$field]=(string)($row[$index[$header]]??'');}
                         if(trim((string)($data['name']??''))==='')continue;
@@ -149,9 +151,20 @@ final readonly class UniversalCatalogImportService
                     }
                 }
             }
+            unset($result['created_skus'],$result['updated_skus']);
             $result['sampled']=!$apply && !$lastStep;$result['total']=$totalRows;$result['offset']=max(0,$offset);$result['step']=count($rows);$result['done']=$lastStep;
             return $result;
         } finally {@unlink($tmp);if($apply&&$lastStep&&!$background){@unlink($path);@unlink($metaPath);}}
+    }
+
+    /** A null list retains the usual mapped-field behavior; an empty list means create only. */
+    public static function updateFields(string $policy, array $fields): ?array
+    {
+        if ($policy === 'all') return null;
+        if ($policy === 'create_only') return [];
+        if ($policy !== 'selected') return null;
+        $allowed=['name','price','currency','stock_quantity','unit_code','gtin','mpn','brand_id','brand','category_ids','short_description','description','status','translations'];
+        return array_values(array_intersect($allowed,array_filter($fields,'is_string')));
     }
 
     /** @return list<list<string>> */

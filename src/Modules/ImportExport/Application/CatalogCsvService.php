@@ -40,28 +40,43 @@ final readonly class CatalogCsvService
     }
 
     /** @return array{rows:int,valid:int,invalid:int,errors:list<string>} */
-    public function preview(string $path,int $storeId=0,int $marketId=0,string $locale=''): array { return $this->process($path,$storeId,$marketId,$locale,false); }
+    public function preview(string $path,int $storeId=0,int $marketId=0,string $locale='',?array $updateFields=null): array { return $this->process($path,$storeId,$marketId,$locale,false,$updateFields); }
 
     /** @return array{rows:int,created:int,updated:int,failed:int,errors:list<string>} */
-    public function import(string $path,int $storeId,int $marketId,string $locale): array { return $this->process($path,$storeId,$marketId,$locale,true); }
+    public function import(string $path,int $storeId,int $marketId,string $locale,?array $updateFields=null): array { return $this->process($path,$storeId,$marketId,$locale,true,$updateFields); }
 
     /** @return array<string,mixed> */
-    private function process(string $path,int $storeId,int $marketId,string $locale,bool $apply): array
+    private function process(string $path,int $storeId,int $marketId,string $locale,bool $apply,?array $updateFields): array
     {
         $fh=fopen($path,'rb'); if($fh===false)throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.88fc5cabb738'));
         $header=fgetcsv($fh,0,',','"',''); if(!is_array($header)){fclose($fh);throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.2d6a7812a1a6'));}
         $header=array_map(static fn($v)=>mb_strtolower(trim((string)$v," \t\n\r\0\x0B\xEF\xBB\xBF")),$header);
         foreach(['sku','name','price'] as $required){if(!in_array($required,$header,true)){fclose($fh);throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.5b6831084ba2').$required);}}
         $stats=$apply?['rows'=>0,'created'=>0,'updated'=>0,'failed'=>0,'errors'=>[]]:['rows'=>0,'valid'=>0,'invalid'=>0,'errors'=>[]];
+        $stats['skipped']=0;$stats['created_skus']=[];$stats['updated_skus']=[];
         $line=1;
         while(($raw=fgetcsv($fh,0,',','"',''))!==false){$line++; if(++$stats['rows']>self::MAX_IMPORT_ROWS){$stats['errors'][]=\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.perevyshcheno_limit').self::MAX_IMPORT_ROWS.\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.riadkiv');break;} $row=[]; foreach($header as $i=>$key)$row[$key]=(string)($raw[$i]??'');
-            try{if(trim((string)($row['currency']??''))===''){$row['currency']=$this->marketCurrency($storeId,$marketId);} $data=$this->normalize($row); if(!$apply){$stats['valid']++;continue;} $existing=$this->db->fetchAssociative('SELECT p.public_id,v.id AS matched_variant_id FROM mc_product_variant v JOIN mc_product p ON p.id=v.product_id JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? WHERE v.sku=? LIMIT 1',[$storeId,$data['sku']]);
+            try{
+                $existing=$storeId>0?$this->db->fetchAssociative('SELECT p.public_id,v.id AS matched_variant_id FROM mc_product_variant v JOIN mc_product p ON p.id=v.product_id JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? WHERE v.sku=? LIMIT 1',[$storeId,trim($row['sku']??'')]):false;
+                $current=null;
                 if(is_array($existing)){
+                    if ($updateFields === []) { ++$stats['skipped']; continue; }
                     $publicId=Uuid::fromBinary((string)$existing['public_id'])->toRfc4122();
                     $current=$this->query->productForEdit($storeId,$marketId,$locale,$publicId);
                     if ((int)$existing['matched_variant_id'] !== (int)$current['variant_id']) {
                         throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.variant_update'));
                     }
+                    if ($updateFields !== null) {
+                        $row=array_intersect_key($row,array_flip(['sku',...$updateFields]));
+                    }
+                    if (trim((string)($row['name']??''))==='') $row['name']=(string)$current['name'];
+                    if (trim((string)($row['price']??''))==='') $row['price']=number_format(((int)$current['amount_minor'])/100,2,'.','');
+                    if (trim((string)($row['currency']??''))==='') $row['currency']=(string)$current['currency'];
+                }
+                if(trim((string)($row['currency']??''))===''){$row['currency']=$this->marketCurrency($storeId,$marketId);}
+                $data=$this->normalize($row);
+                if(!$apply){$stats['valid']++;continue;}
+                if($current!==null){
                     // Omitted or empty optional values never erase live catalog data.
                     $has = static fn(string $field): bool => isset($row[$field]) && trim($row[$field]) !== '';
                     $this->writer->update(new UpdateProductCommand(
@@ -83,9 +98,9 @@ final readonly class CatalogCsvService
                         purchaseEtaText:$current['purchase_eta_text'],
                         h1:(string)$current['h1'],
                     ));
-                    $stats['updated']++;
+                    $stats['updated']++;$stats['updated_skus'][]=$data['sku'];
                 }
-                else{$this->writer->create(new CreateProductCommand($storeId,$marketId,$locale,$data['name'],$data['sku'],$data['price_minor'],$data['currency'],$data['stock_quantity'],$data['unit_code'],$data['product_type'],$data['category_ids'],$data['slug'],$data['short_description'],$data['description'],$data['gtin'],$data['mpn'],$data['brand_id']));$stats['created']++;}
+                else{$this->writer->create(new CreateProductCommand($storeId,$marketId,$locale,$data['name'],$data['sku'],$data['price_minor'],$data['currency'],$data['stock_quantity'],$data['unit_code'],$data['product_type'],$data['category_ids'],$data['slug'],$data['short_description'],$data['description'],$data['gtin'],$data['mpn'],$data['brand_id']));$stats['created']++;$stats['created_skus'][]=$data['sku'];}
                 $this->applyMeasures($data);
             }catch(\Throwable $e){if($apply)$stats['failed']++;else $stats['invalid']++;if(count($stats['errors'])<50)$stats['errors'][]=\Commerce\Core\I18n\CanonicalUiText::get('php.modules.importexport.application.catalogcsvservice.riadok').$line.': '.$e->getMessage();}
         }

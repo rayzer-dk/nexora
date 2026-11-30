@@ -54,17 +54,17 @@ final readonly class CatalogImportQueue
         }
     }
 
-    public function enqueue(string $token, array $mapping, int $storeId, int $marketId, string $locale): void
+    public function enqueue(string $token, array $mapping, int $storeId, int $marketId, string $locale, ?array $updateFields = null): void
     {
         $base = $this->path($token);
         if (!is_file($base . '.json')) throw new \DomainException(CanonicalUiText::get('import.universal.error.session_expired'));
-        $this->locked($base, function () use ($base, $token, $mapping, $storeId, $marketId, $locale): void {
+        $this->locked($base, function () use ($base, $token, $mapping, $storeId, $marketId, $locale, $updateFields): void {
             if (is_file($base . '.job.json')) throw new \DomainException(CanonicalUiText::get('import.universal.error.queued'));
             $meta = $this->read($base . '.json');
             if ((int) ($meta['store_id'] ?? 0) !== $storeId) throw new \DomainException(CanonicalUiText::get('import.universal.error.token'));
-            $preview = $this->import->process($token, $mapping, $storeId, $marketId, $locale, false, 0, 1);
+            $preview = $this->import->process($token, $mapping, $storeId, $marketId, $locale, false, 0, 1, false, $updateFields);
             $this->write($base . '.job.json', ['token'=>$token,'name'=>(string)$meta['name'],'format'=>(string)$meta['format'],
-                'store_id'=>$storeId,'market_id'=>$marketId,'locale'=>$locale,'mapping'=>$mapping,'status'=>'queued',
+                'store_id'=>$storeId,'market_id'=>$marketId,'locale'=>$locale,'mapping'=>$mapping,'update_fields'=>$updateFields,'status'=>'queued',
                 'offset'=>0,'total'=>(int)$preview['total'],'created'=>0,'updated'=>0,'failed'=>0,'errors'=>[]]);
         });
     }
@@ -111,7 +111,7 @@ final readonly class CatalogImportQueue
                     if (($job['status'] ?? '') !== 'queued') return;
                     $worked = true;
                     try {
-                        $part = $this->import->process($job['token'], $job['mapping'], $job['store_id'], $job['market_id'], $job['locale'], true, $job['offset'], 100, true);
+                        $part = $this->import->process($job['token'], $job['mapping'], $job['store_id'], $job['market_id'], $job['locale'], true, $job['offset'], 100, true, $job['update_fields']??null);
                         $job['offset'] += (int)$part['step'];
                         foreach (['created','updated','failed'] as $key) $job[$key] += (int)($part[$key] ?? 0);
                         $job['errors'] = array_slice(array_merge($job['errors'], $part['errors'] ?? []), 0, 50);
