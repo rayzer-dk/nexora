@@ -59,6 +59,23 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await textarea.evaluate((el: HTMLTextAreaElement) => { el.focus(); el.setSelectionRange(0, 5); });
   await dialog.locator('.fx-toolbar button').first().click();
   await expect(textarea).toHaveValue(/\*\*hello\*\*/);
+  const richToggle = dialog.locator('[data-fx-rich-toggle]');
+  await richToggle.click();
+  const rich = dialog.locator('.fx-rich-content');
+  await expect(rich).toBeVisible();
+  await expect(rich.locator('strong')).toHaveText('hello');
+  await richToggle.click();
+  await expect(textarea).toBeVisible();
+  await expect(textarea).toHaveValue('**hello**');
+  await dialog.locator('[data-forum-compose-close]').last().click();
+  const bookmark = page.locator('[data-forum-bookmark]').first();
+  await expect(bookmark).toHaveAttribute('aria-pressed','false');
+  await bookmark.click();
+  await expect(page.locator('[data-forum-bookmark]').first()).toHaveAttribute('aria-pressed','true');
+  await page.goto('/forum/bookmarks');
+  await expect(page.locator('[data-forum-bookmarks] article')).toHaveCount(1);
+  await page.locator('[data-forum-bookmarks] form button').click();
+  await expect(page.locator('[data-forum-bookmarks] article')).toHaveCount(0);
 
   // Avatar upload re-encodes the picture and shows it on the profile.
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');

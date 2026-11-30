@@ -1733,4 +1733,7 @@ return [
     'forum_bookmark_add' => 'Зберегти повідомлення',
     'forum_bookmark_remove' => 'Видалити закладку',
     'forum_bookmarks_empty' => 'Закладок поки немає',
+    'forum_editor_visual' => 'Візуальний редактор',
+    'forum_editor_source' => 'Текстовий режим',
+    'forum_editor_error' => 'Візуальний редактор недоступний',
 ];

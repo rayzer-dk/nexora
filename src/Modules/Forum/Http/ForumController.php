@@ -133,6 +133,22 @@ final class ForumController extends AbstractController
         return $this->redirect($this->generateUrl('storefront_forum_topic', ['id' => $id, 'slug' => $slug, 'page' => max(1, $request->request->getInt('page', 1))]) . '#post-' . $postId, 303);
     }
 
+    #[Route('/forum/editor/preview', name: 'storefront_forum_editor_preview', methods: ['POST'], priority: 310)]
+    public function editorPreview(Request $request, \Commerce\Modules\Forum\Application\ForumFormatter $formatter): Response
+    {
+        $this->requireCustomer();
+        if (!$this->isCsrfTokenValid('forum_editor_preview', (string) $request->request->get('_csrf_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $body = (string) $request->request->get('body', '');
+        if (strlen($body) > 80000 || mb_strlen($body) > 20000) {
+            return $this->json(['error' => 'too_long'], 400);
+        }
+        $response = $this->json(['html' => $formatter->toHtml($body)]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
+    }
+
     #[Route('/forum/rules', name: 'storefront_forum_rules', methods: ['GET'], priority: 310)]
     public function rules(Request $request): Response
     {

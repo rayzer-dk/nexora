@@ -45,3 +45,5 @@
 
 /* Forum composer is an active modal and must sit above the nonmodal consent bar. */
 .modal[data-forum-compose]{z-index:calc(var(--mc-z-modal) + 1)}[data-forum-bookmarks] article{min-width:0;overflow-wrap:anywhere}[data-forum-bookmarks] article h2{margin-block:8px}
+
+.fx-rich-editor{min-width:0;border:1px solid var(--mc-color-border-strong);border-radius:0 0 var(--mc-radius-md) var(--mc-radius-md);background:var(--mc-color-surface-raised)}.fx-rich-content{min-height:160px;padding:12px;overflow-wrap:anywhere;outline:none}.fx-rich-content:focus-visible{outline:2px solid var(--mc-color-primary);outline-offset:2px}.fx-rich-content p{margin-block:0 8px}.fx-rich-content pre{white-space:pre-wrap}.fx-rich-content blockquote{border-inline-start:3px solid var(--mc-color-border-strong);padding-inline-start:10px}.fx-rich-content ul,.fx-rich-content ol{padding-inline-start:24px}.fx-editor textarea[hidden]{display:none}

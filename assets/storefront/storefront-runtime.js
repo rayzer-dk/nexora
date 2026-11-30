@@ -146,6 +146,13 @@ function initForumToolbar() {
     bar.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.hasAttribute('data-fx-rich-toggle')) {
+        button.disabled = true;
+        void import('./features/forum-rich-editor.js').then(({ toggleRichEditor }) => toggleRichEditor(bar, textarea, button)).catch(() => {
+          button.title = button.dataset.errorLabel || '';
+        }).finally(() => { button.disabled = false; });
+        return;
+      }
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
       const picked = textarea.value.slice(start, end);
@@ -194,7 +201,7 @@ function initForumCompose() {
     q('[data-forum-clear-draft]', modal)?.addEventListener('click', () => {
       draftBody.value = '';
       if (draftTitle) draftTitle.value = '';
-      saveDraft();
+      draftBody.dispatchEvent(new Event('input', { bubbles: true }));
       draftBody.focus();
     });
     q('form', modal)?.addEventListener('submit', () => {
@@ -228,6 +235,7 @@ function initForumCompose() {
       const prefix = author ? `> ${author}\n` : '';
       const insert = `${prefix}${quoted}\n\n`;
       textarea.value = textarea.value.trim() ? `${textarea.value.trim()}\n\n${insert}` : insert;
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
       open();
       textarea.focus();
       textarea.setSelectionRange(textarea.value.length, textarea.value.length);

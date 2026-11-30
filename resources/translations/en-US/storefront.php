@@ -1733,4 +1733,7 @@ You can still see it while signed in: %url%',
     'forum_bookmark_add' => 'Bookmark post',
     'forum_bookmark_remove' => 'Remove bookmark',
     'forum_bookmarks_empty' => 'No bookmarks yet',
+    'forum_editor_visual' => 'Visual editor',
+    'forum_editor_source' => 'Text mode',
+    'forum_editor_error' => 'Visual editor unavailable',
 ];
