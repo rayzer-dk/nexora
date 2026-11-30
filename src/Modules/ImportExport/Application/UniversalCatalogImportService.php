@@ -11,7 +11,8 @@ use ZipArchive;
 
 final readonly class UniversalCatalogImportService
 {
-    private const MAX_BYTES = 20971520;
+    private const MAX_BYTES = 268435456;
+    private const MAX_XLSX_BYTES = 20971520;
     private const MAX_ROWS = 10000;
     private const TARGET_FIELDS = ['sku','name','price','currency','stock_quantity','unit_code','gtin','mpn','brand_id','brand','category_ids','slug','short_description','description','status','product_type'];
 
@@ -49,12 +50,16 @@ final readonly class UniversalCatalogImportService
     }
 
     /** @return array{token:string,format:string,headers:list<string>,sample:list<array<string,string>>,suggestions:array<string,string>,multilingual:array<string,array<string,string>>} */
-    public function stage(string $path, string $originalName): array
+    public function stage(string $path, string $originalName, int $storeId): array
     {
         $size = filesize($path);
         if (!is_int($size) || $size < 1 || $size > self::MAX_BYTES) throw new \DomainException(CanonicalUiText::get('import.universal.error.file_size'));
         $format = $this->format($originalName);
-        $rows = $format === 'xlsx' ? $this->readXlsx($path, 8) : $this->readCsv($path, 8);
+        if ($format === 'xlsx' && $size > self::MAX_XLSX_BYTES) {
+            throw new \DomainException(CanonicalUiText::get('import.universal.error.xlsx_size'));
+        }
+        $index = $format === 'csv' ? SpreadsheetReader::indexCsv($path) : null;
+        $rows = $index !== null ? [$index['headers'], ...SpreadsheetReader::csvWindow($path, $index, 0, 7)] : $this->readXlsx($path, 8);
         if ($rows === []) throw new \DomainException(CanonicalUiText::get('import.universal.error.empty'));
         $headers = array_values(array_map(static fn($v)=>trim((string)$v), array_shift($rows)));
         if ($headers === [] || count(array_filter($headers, static fn($v)=>$v!=='')) === 0) throw new \DomainException(CanonicalUiText::get('import.universal.error.no_headers'));
@@ -64,7 +69,7 @@ final readonly class UniversalCatalogImportService
         $target = $dir . '/' . $token . '.' . $format;
         if (!@copy($path, $target)) throw new RuntimeException(CanonicalUiText::get('import.universal.error.staging_copy'));
         @chmod($target, 0600);
-        file_put_contents($dir . '/' . $token . '.json', json_encode(['name'=>$originalName,'format'=>$format,'created'=>time()], JSON_THROW_ON_ERROR));
+        file_put_contents($dir . '/' . $token . '.json', json_encode(['name'=>$originalName,'format'=>$format,'created'=>time(),'store_id'=>$storeId,'index'=>$index], JSON_THROW_ON_ERROR));
         @chmod($dir . '/' . $token . '.json', 0600);
         $sample = [];
         foreach ($rows as $row) {
@@ -82,15 +87,31 @@ final readonly class UniversalCatalogImportService
         $metaPath=$dir.'/'.$token.'.json';
         if(!is_file($metaPath))throw new \DomainException(CanonicalUiText::get('import.universal.error.session_expired'));
         $meta=json_decode((string)file_get_contents($metaPath),true,16,JSON_THROW_ON_ERROR);
-        $format=(string)($meta['format']??'');$path=$dir.'/'.$token.'.'.$format;
+        if ((int) ($meta['store_id'] ?? 0) !== $storeId) throw new \DomainException(CanonicalUiText::get('import.universal.error.token'));
+        $format=(string)($meta['format']??'');if(!in_array($format,['csv','xlsx'],true))throw new \DomainException(CanonicalUiText::get('import.universal.error.format'));$path=$dir.'/'.$token.'.'.$format;
         if(!is_file($path)||filemtime($path)<time()-7200)throw new \DomainException(CanonicalUiText::get('import.universal.error.session_expired'));
         $clean=[];foreach($mapping as $target=>$source){if(in_array($target,self::TARGET_FIELDS,true)&&is_string($source)&&$source!=='')$clean[$target]=$source;}
         foreach(['sku','price'] as $required){if(!isset($clean[$required]))throw new \DomainException(CanonicalUiText::get('import.universal.error.required_mapping', ['field' => $required]));}
-        $rows=$format==='xlsx'?$this->readXlsx($path,self::MAX_ROWS+1):$this->readCsv($path,self::MAX_ROWS+1);
-        $headers=array_values(array_map(static fn($v)=>trim((string)$v),array_shift($rows)??[]));
-        // Large files are applied in steps (the page shows a progress bar): this call takes one slice of the data rows.
-        $totalRows=count($rows);$lastStep=$limit===null||$offset+$limit>=$totalRows;
-        if($limit!==null)$rows=array_slice($rows,max(0,$offset),max(1,$limit));
+        $offset = max(0, $offset);
+        if ($format === 'csv') {
+            $index = $meta['index'] ?? null;
+            if (!is_array($index)) throw new \DomainException(CanonicalUiText::get('import.universal.error.session_expired'));
+            $totalRows = (int) $index['total'];
+            $headers = array_map(static fn($v) => trim((string) $v), $index['headers']);
+            if ($limit === null && $totalRows > self::MAX_ROWS) {
+                if ($apply) throw new \DomainException(CanonicalUiText::get('import.universal.error.use_batches'));
+                // Large previews are sampled, not falsely presented as a full-file validation.
+                $limit = self::MAX_ROWS;
+            }
+            $rows = SpreadsheetReader::csvWindow($path, $index, $offset, $limit ?? self::MAX_ROWS);
+        } else {
+            $rows = $this->readXlsx($path, self::MAX_ROWS + 2);
+            $headers = array_values(array_map(static fn($v) => trim((string)$v), array_shift($rows) ?? []));
+            $totalRows = count($rows);
+            if ($totalRows > self::MAX_ROWS) throw new \DomainException(CanonicalUiText::get('import.universal.error.xlsx_rows'));
+            if ($limit !== null) $rows = array_slice($rows, $offset, max(1, $limit));
+        }
+        $lastStep = $offset + count($rows) >= $totalRows;
         $index=[];foreach($headers as $i=>$h){if($h!=='')$index[$h]=$i;}
         foreach($clean as $target=>$source){if(!isset($index[$source]))throw new \DomainException(CanonicalUiText::get('import.universal.error.column_missing', ['column' => $source]));}
         $ml=$this->multilingualHeaders($headers);
@@ -116,13 +137,10 @@ final readonly class UniversalCatalogImportService
                     }
                 }
             }
-            $result['total']=$totalRows;$result['offset']=max(0,$offset);$result['step']=count($rows);$result['done']=$lastStep;
+            $result['sampled']=!$apply && !$lastStep;$result['total']=$totalRows;$result['offset']=max(0,$offset);$result['step']=count($rows);$result['done']=$lastStep;
             return $result;
-        } finally {@unlink($tmp);if($apply&&$lastStep){@unlink($path);@unlink($metaPath);}}
+        } finally {@unlink($tmp);}
     }
-
-    /** @return list<list<string>> */
-    private function readCsv(string $path,int $limit): array { return SpreadsheetReader::readCsv($path,$limit); }
 
     /** @return list<list<string>> */
     private function readXlsx(string $path,int $limit): array { return SpreadsheetReader::readXlsx($path,$limit); }

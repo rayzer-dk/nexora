@@ -251,7 +251,7 @@ final class CommerceOperationsAdminController extends AbstractController
                 $action=(string)$request->request->get('action','inspect');
                 if($action==='inspect'){
                     $file=$request->files->get('import_file');if(!$file instanceof UploadedFile||!$file->isValid())throw new \DomainException(\Commerce\Core\I18n\CanonicalUiText::get('import.universal.error.choose_file'));
-                    $inspection=$this->universalImport->stage($file->getPathname(),$file->getClientOriginalName());$profileId=(int)$request->request->get('profile_id',0);if($profileId>0){$saved=$this->universalImport->profileMapping($context->storeId,$profileId);if($saved!==[])$inspection['suggestions']=array_replace($inspection['suggestions'],$saved);}
+                    $inspection=$this->universalImport->stage($file->getPathname(),$file->getClientOriginalName(),$context->storeId);$profileId=(int)$request->request->get('profile_id',0);if($profileId>0){$saved=$this->universalImport->profileMapping($context->storeId,$profileId);if($saved!==[])$inspection['suggestions']=array_replace($inspection['suggestions'],$saved);}
                 }else{
                     $mapping=$request->request->all('mapping');
                     if($request->request->has('chunk')){

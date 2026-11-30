@@ -19,6 +19,80 @@ final class SpreadsheetReader
         $rows=[];while(count($rows)<$limit&&($row=fgetcsv($fh,0,$delimiter,'"',''))!==false)$rows[]=array_map('strval',$row);fclose($fh);return $rows;
     }
 
+    /** @return array{headers:list<string>,total:int,delimiter:string,offsets:array<int,int>} */
+    public static function indexCsv(string $path, int $maximum = 500000): array
+    {
+        $fh = fopen($path, 'rb');
+        if ($fh === false) {
+            throw new RuntimeException(CanonicalUiText::get('import.universal.error.csv_open'));
+        }
+        try {
+            $first = fgets($fh);
+            if ($first === false) {
+                return ['headers' => [], 'total' => 0, 'delimiter' => ',', 'offsets' => []];
+            }
+            $delimiter = self::detectDelimiter($first);
+            rewind($fh);
+            $headers = array_map('strval', fgetcsv($fh, 0, $delimiter, '"', '') ?: []);
+            if ($headers !== []) {
+                $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]) ?? $headers[0];
+            }
+            $total = 0;
+            $offsets = [];
+            while (!feof($fh)) {
+                $position = ftell($fh);
+                $row = fgetcsv($fh, 0, $delimiter, '"', '');
+                if ($row === false) {
+                    break;
+                }
+                if ($total >= $maximum) {
+                    throw new \DomainException(CanonicalUiText::get('import.universal.error.too_many_rows'));
+                }
+                if ($total % 500 === 0 && $position !== false) {
+                    $offsets[$total] = $position;
+                }
+                ++$total;
+            }
+            return ['headers' => $headers, 'total' => $total, 'delimiter' => $delimiter, 'offsets' => $offsets];
+        } finally {
+            fclose($fh);
+        }
+    }
+
+    /** @param array{headers:list<string>,total:int,delimiter:string,offsets:array<int,int>} $index
+     * @return list<list<string>>
+     */
+    public static function csvWindow(string $path, array $index, int $offset, int $limit): array
+    {
+        $offset = max(0, $offset);
+        if ($offset >= $index['total'] || $limit < 1) {
+            return [];
+        }
+        $checkpoint = intdiv($offset, 500) * 500;
+        $fh = fopen($path, 'rb');
+        if ($fh === false) {
+            throw new RuntimeException(CanonicalUiText::get('import.universal.error.csv_open'));
+        }
+        try {
+            if (fseek($fh, $index['offsets'][$checkpoint]) !== 0) {
+                throw new RuntimeException(CanonicalUiText::get('import.universal.error.csv_open'));
+            }
+            $rows = [];
+            for ($n = $checkpoint; $n < min($index['total'], $offset + $limit); ++$n) {
+                $row = fgetcsv($fh, 0, $index['delimiter'], '"', '');
+                if ($row === false) {
+                    throw new RuntimeException(CanonicalUiText::get('import.universal.error.csv_open'));
+                }
+                if ($n >= $offset) {
+                    $rows[] = array_map('strval', $row);
+                }
+            }
+            return $rows;
+        } finally {
+            fclose($fh);
+        }
+    }
+
     /** @return list<list<string>> */
     public static function readXlsx(string $path,int $limit): array
     {
