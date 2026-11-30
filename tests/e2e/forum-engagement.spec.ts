@@ -149,7 +149,14 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await topicForm.locator('.fx-pollform summary').click();
   await topicForm.locator('input[name="poll_question"]').fill('Best colour?');
   await topicForm.locator('textarea[name="poll_options"]').fill('Red\nBlue');
-  await Promise.all([page.waitForLoadState('domcontentloaded'), topicForm.locator('button[type="submit"]').click()]);
+  // Respect the minimum form age enforced by the public anti-spam guard.
+  await page.waitForTimeout(1500);
+  const [submitted] = await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), topicForm.locator('button[type="submit"]').click()]);
+  expect(submitted?.ok()).toBeTruthy();
+  expect(new URL(page.url()).pathname).toBe('/forum/general');
+  // The notice may already have been replaced by a transient toast after navigation.
+  const html = await submitted!.text();
+  expect(html).toMatch(/class="[^"]*store-notice is-success[^"]*"/);
+  expect(html).not.toMatch(/class="[^"]*store-notice is-error[^"]*"/);
   await expectNoServerError(page);
-  await expect(page.locator('.store-notice.is-success, [data-store-toast-source]').first()).toBeAttached();
 });
