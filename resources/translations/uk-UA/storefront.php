@@ -1728,4 +1728,9 @@ return [
     'forum_search_any_time' => 'За весь час',
     'forum_search_days' => '%days% днів',
     'forum_search_reset' => 'Скинути',
+    'forum_bookmarks' => 'Закладки',
+    'forum_bookmarks_intro' => 'Збережені повідомлення доступні лише вам.',
+    'forum_bookmark_add' => 'Зберегти повідомлення',
+    'forum_bookmark_remove' => 'Видалити закладку',
+    'forum_bookmarks_empty' => 'Закладок поки немає',
 ];

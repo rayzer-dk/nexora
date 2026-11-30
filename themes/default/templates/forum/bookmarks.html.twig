@@ -1,0 +1,13 @@
+{% extends '@storefront/base.html.twig' %}{% set page_css = 'forum' %}
+{% block body %}
+<section class="fx shell">
+<nav class="fx-crumbs" aria-label="{{ ui_text('navigation') }}"><a href="{{ path('storefront_forum_index') }}">{{ ui_text('forum') }}</a>{{ ui_icon('chevron-right',14) }}<span>{{ ui_text('forum_bookmarks') }}</span></nav>
+<header class="fx-head"><div><h1>{{ ui_text('forum_bookmarks') }}</h1><p>{{ ui_text('forum_bookmarks_intro') }}</p></div></header>
+<div class="fx-main" data-forum-bookmarks>
+{% for item in items %}<article class="fx-panel"><div class="fx-meta"><span class="fx-tag">{{ item.board_name }}</span><time>{{ item.created_at|slice(0,16) }}</time></div><h2><a href="{{ path('storefront_forum_topic',{id:item.topic_id,slug:item.slug,page:((item.position - 1) / 30)|round(0,'floor') + 1}) }}#post-{{ item.post_id }}">{{ item.title }}</a></h2><p class="fx-muted">{{ item.excerpt }}</p>
+<form method="post" action="{{ path('storefront_forum_post_bookmark',{id:item.topic_id,slug:item.slug,postId:item.post_id}) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token('forum_bookmark_' ~ item.post_id) }}"><input type="hidden" name="enabled" value="0"><input type="hidden" name="from_bookmarks" value="1"><button type="submit" class="fx-act">{{ ui_icon('bookmark',14) }}{{ ui_text('forum_bookmark_remove') }}</button></form></article>
+{% else %}<div class="fx-empty"><h2>{{ ui_text('forum_bookmarks_empty') }}</h2></div>{% endfor %}
+</div>
+<nav class="forum-pagination" aria-label="{{ ui_text('pagination') }}">{% if page > 1 %}<a class="button button--secondary" href="{{ path('storefront_forum_bookmarks',{page:page-1}) }}">{{ ui_text('previous') }}</a>{% endif %}<span>{{ ui_text('forum_hub_page') }} {{ page }}</span>{% if has_more %}<a class="button button--secondary" href="{{ path('storefront_forum_bookmarks',{page:page+1}) }}">{{ ui_text('next') }}</a>{% endif %}</nav>
+</section>
+{% endblock %}

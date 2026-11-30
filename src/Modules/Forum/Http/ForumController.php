@@ -28,6 +28,7 @@ final class ForumController extends AbstractController
         private readonly StorefrontContextResolver $contexts,
         private readonly ForumService $forum,
         private readonly ForumCommunityService $community,
+        private readonly \Commerce\Modules\Forum\Application\ForumBookmarkService $bookmarks,
         private readonly ForumEngagementService $engagement,
         private readonly ForumMediaService $media,
         private readonly ForumPollService $polls,
@@ -94,6 +95,42 @@ final class ForumController extends AbstractController
                 'robots' => $view === 'categories' ? 'index,follow,max-image-preview:large' : 'noindex,follow',
             ],
         ]);
+    }
+
+    #[Route('/forum/bookmarks', name: 'storefront_forum_bookmarks', methods: ['GET'], priority: 310)]
+    public function bookmarks(Request $request): Response
+    {
+        $context = $this->contexts->resolve($request);
+        $user = $this->requireCustomer();
+        $page = max(1, min(1000, $request->query->getInt('page', 1)));
+        $rows = $this->bookmarks->list($context->storeId, $user->id(), $page);
+        $response = $this->render('@storefront/forum/bookmarks.html.twig', [
+            'page_title' => \Commerce\Core\I18n\CanonicalUiText::get('forum_bookmarks'),
+            'store_name' => $context->storeName,
+            'items' => array_slice($rows, 0, 30),
+            'page' => $page,
+            'has_more' => count($rows) > 30 && $page < 1000,
+            'seo_head' => ['robots' => 'noindex,nofollow'],
+        ]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
+    }
+
+    #[Route('/forum/t/{id}/{slug}/posts/{postId}/bookmark', name: 'storefront_forum_post_bookmark', methods: ['POST'], requirements: ['id' => '\\d+', 'postId' => '\\d+'], priority: 290)]
+    public function bookmark(Request $request, int $id, string $slug, int $postId): Response
+    {
+        $context = $this->contexts->resolve($request);
+        $user = $this->requireCustomer();
+        if (!$this->isCsrfTokenValid('forum_bookmark_' . $postId, (string) $request->request->get('_csrf_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if (!$this->bookmarks->set($context->storeId, $user->id(), $id, $postId, $request->request->getBoolean('enabled'))) {
+            throw $this->createNotFoundException();
+        }
+        if ($request->request->getBoolean('from_bookmarks')) {
+            return $this->redirectToRoute('storefront_forum_bookmarks', [], 303);
+        }
+        return $this->redirect($this->generateUrl('storefront_forum_topic', ['id' => $id, 'slug' => $slug, 'page' => max(1, $request->request->getInt('page', 1))]) . '#post-' . $postId, 303);
     }
 
     #[Route('/forum/rules', name: 'storefront_forum_rules', methods: ['GET'], priority: 310)]
@@ -237,6 +274,7 @@ final class ForumController extends AbstractController
             'store_name' => $context->storeName,
             'topic' => $topic,
             'posts' => $posts,
+            'bookmarked_posts' => $customerId !== null ? $this->bookmarks->forTopic($context->storeId, $customerId, $id) : [],
             'related_topics' => array_slice(array_values(array_filter($this->forum->feed($context->storeId, 'latest', 1, $customerId, (int) $topic['board_id'])['topics'], static fn (array $item): bool => (int) $item['id'] !== $id)), 0, 5),
             'cards' => $cards,
             'attachments' => $this->media->forPosts(array_map(static fn (array $p): int => (int) $p['id'], $posts)),

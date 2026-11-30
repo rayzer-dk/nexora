@@ -1728,4 +1728,9 @@ return [
     'forum_search_any_time' => 'За всё время',
     'forum_search_days' => '%days% дней',
     'forum_search_reset' => 'Сбросить',
+    'forum_bookmarks' => 'Закладки',
+    'forum_bookmarks_intro' => 'Сохранённые сообщения доступны только вам.',
+    'forum_bookmark_add' => 'Сохранить сообщение',
+    'forum_bookmark_remove' => 'Удалить закладку',
+    'forum_bookmarks_empty' => 'Закладок пока нет',
 ];
