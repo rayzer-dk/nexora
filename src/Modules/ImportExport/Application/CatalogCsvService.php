@@ -39,10 +39,10 @@ final readonly class CatalogCsvService
         rewind($fp);$csv=stream_get_contents($fp);fclose($fp);return is_string($csv)?$csv:'';
     }
 
-    /** @return array{rows:int,valid:int,invalid:int,errors:list<string>} */
+    /** @return array{rows:int,valid:int,invalid:int,errors:list<string>,skipped:int,created_skus:list<string>,updated_skus:list<string>} */
     public function preview(string $path,int $storeId=0,int $marketId=0,string $locale='',?array $updateFields=null,bool $existingOnly=false,int $rowOffset=0): array { return $this->process($path,$storeId,$marketId,$locale,false,$updateFields,$existingOnly,$rowOffset); }
 
-    /** @return array{rows:int,created:int,updated:int,failed:int,errors:list<string>} */
+    /** @return array{rows:int,created:int,updated:int,failed:int,errors:list<string>,skipped:int,created_skus:list<string>,updated_skus:list<string>} */
     public function import(string $path,int $storeId,int $marketId,string $locale,?array $updateFields=null,bool $existingOnly=false,int $rowOffset=0): array { return $this->process($path,$storeId,$marketId,$locale,true,$updateFields,$existingOnly,$rowOffset); }
 
     /** @return array<string,mixed> */
