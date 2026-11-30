@@ -1,6 +1,8 @@
 name: Publish verified Nexora 4.0.25 release
 
 on:
+  push:
+    branches: [release/4.0.25]
   workflow_run:
     workflows:
       - Playwright Regression
@@ -22,37 +24,39 @@ on:
     types: [completed]
     branches: [main]
 
-# Publishing is deliberately restricted to the exact HEAD and version.
+# Publish only an exact, fully verified SHA. A release-branch run may fast-forward main,
+# but only after all required checks and the production checksum have passed.
 permissions:
   actions: read
   contents: write
 
 concurrency:
-  group: nexora-release-v4-0-25
-  cancel-in-progress: false
+  group: nexora-release-v4-0-25-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
 
-      - name: Require matching current main and all successful CI workflows
+      - name: Require matching release source and all sixteen successful CI workflows
         id: readiness
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          TARGET_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           set -euo pipefail
-          # Guard the release against unrelated workflows and old commits.
-          current="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
-          if [[ "$current" != "$TARGET_SHA" ]]; then
-            echo 'Release skipped: a newer main commit exists.'
-            exit 0
+          if [[ "$TARGET_BRANCH" != 'main' && "$TARGET_BRANCH" != 'release/4.0.25' ]]; then
+            echo 'Unexpected release source branch.'
+            exit 1
           fi
           if ! grep -Fq "public const VERSION = '4.0.25';" src/Core/Platform/PlatformVersion.php; then
             echo 'Release skipped: this workflow is only for platform version 4.0.25.'
@@ -62,7 +66,6 @@ jobs:
             echo 'Release already exists; not replacing it.'
             exit 0
           fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TARGET_SHA&per_page=100" > "$RUNNER_TEMP/nexora-release-runs.json"
           required=(
             'Nexora QA'
             'PHP 8.6 compatibility QA'
@@ -81,16 +84,38 @@ jobs:
             'Server cache and SQL audit'
             'Performance and network audit'
           )
-          for workflow in "${required[@]}"; do
-            if ! jq -e --arg name "$workflow" --arg sha "$TARGET_SHA"               '.workflow_runs | any(.[]; .name == $name and .head_sha == $sha and .status == "completed" and .conclusion == "success")'               "$RUNNER_TEMP/nexora-release-runs.json" >/dev/null; then
-              echo "Release not ready: $workflow has not passed on the current HEAD."
+          ready=false
+          for ((attempt=0; attempt<120; attempt++)); do
+            current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
+            if [[ "$current" != "$TARGET_SHA" ]]; then
+              echo 'Release skipped: the source branch has moved.'
               exit 0
             fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TARGET_SHA&per_page=100" > "$RUNNER_TEMP/nexora-release-runs.json"
+            ready=true
+            for workflow in "${required[@]}"; do
+              state="$(jq -r --arg name "$workflow" --arg sha "$TARGET_SHA" --arg branch "$TARGET_BRANCH" \
+                '[.workflow_runs[] | select(.name == $name and .head_sha == $sha and .head_branch == $branch)] | sort_by(.created_at,.run_attempt) | .[-1] | if . == null then "missing" elif .status != "completed" then "pending" else (.conclusion // "failure") end' "$RUNNER_TEMP/nexora-release-runs.json")"
+              case "$state" in
+                success) ;;
+                missing|pending) ready=false; echo "$workflow: $state" ;;
+                *) echo "Release blocked: $workflow ended with $state"; exit 1 ;;
+              esac
+            done
+            if [[ "$ready" == 'true' ]]; then break; fi
+            if [[ "$TARGET_BRANCH" == 'main' ]]; then exit 0; fi
+            sleep 60
           done
-          package_id="$(jq -r --arg sha "$TARGET_SHA"             '[.workflow_runs[] | select(.name == "Build Nexora production package" and .head_sha == $sha and .conclusion == "success")] | first | .id // empty'             "$RUNNER_TEMP/nexora-release-runs.json")"
+          if [[ "$ready" != 'true' ]]; then
+            echo 'Release checks did not finish before the deadline.'
+            exit 1
+          fi
+          package_id="$(jq -r --arg sha "$TARGET_SHA" --arg branch "$TARGET_BRANCH" \
+            '[.workflow_runs[] | select(.name == "Build Nexora production package" and .head_sha == $sha and .head_branch == $branch)] | sort_by(.created_at,.run_attempt) | .[-1].id // empty' \
+            "$RUNNER_TEMP/nexora-release-runs.json")"
           if [[ -z "$package_id" ]]; then
-            echo 'Release not ready: a successful production package run is missing.'
-            exit 0
+            echo 'No verified production package.'
+            exit 1
           fi
           echo "package_id=$package_id" >> "$GITHUB_OUTPUT"
           echo 'ready=true' >> "$GITHUB_OUTPUT"
@@ -107,14 +132,42 @@ jobs:
           gh run download "$PACKAGE_ID" --repo "$GITHUB_REPOSITORY" --name Nexora_Commerce_v4.0.25_PRODUCTION --dir release
           (cd release && sha256sum -c Nexora_Commerce_v4.0.25_PRODUCTION.zip.sha256)
 
-      - name: Create GitHub release and tag only after full verification
+      - name: Fast-forward main and publish only the fully verified production archive
         if: steps.readiness.outputs.ready == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          TARGET_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           set -euo pipefail
+          if gh release view v4.0.25 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; not replacing it.'
+            exit 0
+          fi
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
+          if [[ "$current" != "$TARGET_SHA" ]]; then
+            echo 'Release skipped: source branch moved after validation.'
+            exit 1
+          fi
+          main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$main" != "$TARGET_SHA" ]]; then
+            if [[ "$TARGET_BRANCH" != 'release/4.0.25' ]]; then
+              echo 'Release blocked: main changed.'
+              exit 1
+            fi
+            behind="$(gh api "repos/$GITHUB_REPOSITORY/compare/$main...$TARGET_SHA" --jq '.behind_by')"
+            if [[ "$behind" != '0' ]]; then
+              echo 'Release blocked: main has commits missing from the tested candidate.'
+              exit 1
+            fi
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$TARGET_SHA" -F force=false >/dev/null
+          fi
+          main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$main" != "$TARGET_SHA" ]]; then
+            echo 'Release blocked: main does not point to the verified SHA.'
+            exit 1
+          fi
           gh release create v4.0.25 \
             release/Nexora_Commerce_v4.0.25_PRODUCTION.zip \
             release/Nexora_Commerce_v4.0.25_PRODUCTION.zip.sha256 \
