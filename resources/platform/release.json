@@ -27,7 +27,7 @@
     "axe_core_playwright": "4.14.1",
     "workbox": "7.4.1"
   },
-  "database_schema": "91",
+  "database_schema": "92",
   "built_at": "2026-11-27",
   "capabilities": [
     "multistore",
@@ -135,6 +135,7 @@
     "forum-unified-customer-identity",
     "forum-topic-subscriptions",
     "forum-post-reactions",
+    "forum-member-karma",
     "forum-user-reports",
     "forum-post-edit-history",
     "forum-search",
