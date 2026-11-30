@@ -1,7 +1,24 @@
-import { Editor } from '@tiptap/core';
+import { Editor, Mark } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { forumMarkdown } from './forum-markdown.js';
 
+const tones = ['blue','green','red','amber','violet'];
+const ColorMark = Mark.create({
+  name:'forumColor',
+  addAttributes() { return {tone:{default:'blue',parseHTML:el=>tones.includes(el.getAttribute('data-fx-color')) ? el.getAttribute('data-fx-color') : 'blue'}}; },
+  parseHTML() { return [{tag:'span[data-fx-color]'}]; },
+  renderHTML({HTMLAttributes}) { return ['span',{'data-fx-color':tones.includes(HTMLAttributes.tone) ? HTMLAttributes.tone : 'blue'},0]; },
+});
+const NoteMark = Mark.create({
+  name:'forumNote',
+  parseHTML() { return [{tag:'span[data-fx-mark="note"]'}]; },
+  renderHTML() { return ['span',{'data-fx-mark':'note'},0]; },
+});
+const HighlightMark = Mark.create({
+  name:'forumHighlight',
+  parseHTML() { return [{tag:'mark[data-fx-mark="highlight"]'}]; },
+  renderHTML() { return ['mark',{'data-fx-mark':'highlight'},0]; },
+});
 const states = new WeakMap();
 
 export async function toggleRichEditor(bar, textarea, button) {
@@ -41,7 +58,12 @@ export async function toggleRichEditor(bar, textarea, button) {
     if (!target || target === button) return;
     event.stopImmediatePropagation();
     const chain = editor.chain().focus();
-    if (target.dataset.fxWrap === '**') chain.toggleBold().run();
+    if (tones.includes(target.dataset.fxColor)) chain.toggleMark('forumColor',{tone:target.dataset.fxColor}).run();
+    else if (target.dataset.fxWrap === '[u]') chain.toggleUnderline().run();
+    else if (target.dataset.fxWrap === '[highlight]') chain.toggleMark('forumHighlight').run();
+    else if (target.dataset.fxWrap === '[note]') chain.toggleMark('forumNote').run();
+    else if (target.dataset.fxLine === '1. ') chain.toggleOrderedList().run();
+    else if (target.dataset.fxWrap === '**') chain.toggleBold().run();
     else if (target.dataset.fxWrap === '*') chain.toggleItalic().run();
     else if (target.dataset.fxWrap === '~~') chain.toggleStrike().run();
     else if (target.dataset.fxWrap === String.fromCharCode(96)) chain.toggleCode().run();
@@ -58,7 +80,7 @@ export async function toggleRichEditor(bar, textarea, button) {
   let previousDocument;
   const editor = new Editor({
     element:host,
-    extensions:[StarterKit.configure({heading:false,horizontalRule:false,underline:false,link:{openOnClick:false,autolink:false}})],
+    extensions:[StarterKit.configure({heading:false,horizontalRule:false,link:{openOnClick:false,autolink:false}}),ColorMark,NoteMark,HighlightMark],
     content:result.html,
     editorProps:{
       attributes:{class:'fx-rich-content',role:'textbox','aria-multiline':'true','aria-label':textarea.getAttribute('aria-label') || textarea.closest('label')?.querySelector('span')?.textContent || 'Message'},

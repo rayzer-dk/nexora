@@ -158,7 +158,7 @@ function initForumToolbar() {
       const picked = textarea.value.slice(start, end);
       if (button.dataset.fxWrap) {
         const mark = button.dataset.fxWrap;
-        replace(start, end, mark + picked + mark, start + mark.length, start + mark.length + picked.length);
+        replace(start, end, mark + picked + (button.dataset.fxEnd || mark), start + mark.length, start + mark.length + picked.length);
       } else if (button.dataset.fxLine) {
         const mark = button.dataset.fxLine;
         const lines = (picked || '').split('\n').map((line) => mark + line).join('\n');

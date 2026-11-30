@@ -5,7 +5,12 @@ function inline(node) {
   let text = node.text || '';
   for (const mark of node.marks || []) {
     const delimiters = { bold: '**', italic: '*', strike: '~~', code: String.fromCharCode(96) };
-    if (delimiters[mark.type]) {
+    const pairs = {underline:['[u]','[/u]'],forumNote:['[note]','[/note]'],forumHighlight:['[highlight]','[/highlight]']};
+    if (mark.type === 'forumColor' && ['blue','green','red','amber','violet'].includes(mark.attrs?.tone)) {
+      text = '[color=' + mark.attrs.tone + ']' + text + '[/color]';
+    } else if (pairs[mark.type]) {
+      text = pairs[mark.type][0] + text + pairs[mark.type][1];
+    } else if (delimiters[mark.type]) {
       const m = delimiters[mark.type];
       text = text.replace(/^(\s*)(.*?)(\s*)$/s, (_, left, body, right) => body ? left + m + body + m + right : text);
     } else if (mark.type === 'link' && /^https?:\/\/[^\s)]+$/i.test(mark.attrs?.href || '')) {

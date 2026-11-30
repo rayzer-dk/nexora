@@ -27,6 +27,18 @@ final readonly class ForumMediaService
         $this->deleteFile(is_string($old) ? $old : null);
     }
 
+    public const AVATAR_PRESETS = ['mountain','forest','ocean','sun','moon','robot','fox','cat'];
+
+    public function selectAvatar(int $storeId, int $customerId, string $preset): void
+    {
+        if (!in_array($preset, self::AVATAR_PRESETS, true)) {
+            return;
+        }
+        $old = $this->connection->fetchOne('SELECT avatar_url FROM mc_forum_profile WHERE store_id=? AND customer_id=?', [$storeId, $customerId]);
+        $this->connection->update('mc_forum_profile', ['avatar_url' => '/assets/forum-avatars/' . $preset . '.svg'], ['store_id' => $storeId, 'customer_id' => $customerId]);
+        $this->deleteFile(is_string($old) ? $old : null);
+    }
+
     public function removeAvatar(int $storeId, int $customerId): void
     {
         $old = $this->connection->fetchOne('SELECT avatar_url FROM mc_forum_profile WHERE store_id=? AND customer_id=?', [$storeId, $customerId]);

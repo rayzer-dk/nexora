@@ -416,11 +416,14 @@ final class ForumController extends AbstractController
                 throw $this->createAccessDeniedException();
             }
             try {
+                $this->profiles->getOrCreate($context->storeId, $user->id());
                 $avatar = $request->files->get('avatar');
                 if ($request->request->getBoolean('remove_avatar')) {
                     $this->media->removeAvatar($context->storeId, $user->id());
                 } elseif ($avatar instanceof \Symfony\Component\HttpFoundation\File\UploadedFile) {
                     $this->media->saveAvatar($context->storeId, $user->id(), $avatar);
+                } elseif ($request->request->get('avatar_preset', '') !== '') {
+                    $this->media->selectAvatar($context->storeId, $user->id(), (string) $request->request->get('avatar_preset'));
                 }
                 $this->profiles->update(
                     $context->storeId,
@@ -441,6 +444,7 @@ final class ForumController extends AbstractController
             'page_title' => 'Forum profile',
             'store_name' => $context->storeName,
             'profile' => $this->profiles->getOrCreate($context->storeId, $user->id()),
+            'avatar_presets' => ForumMediaService::AVATAR_PRESETS,
             'seo_head' => ['robots' => 'noindex,nofollow'],
         ]);
     }

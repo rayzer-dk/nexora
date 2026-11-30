@@ -103,6 +103,11 @@ final class ForumFormatter
         $line = (string) preg_replace('/(?<![\w])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\w])/u', '<em>$1</em>', $line);
         $line = (string) preg_replace('/~~(?=\S)(.+?)(?<=\S)~~/u', '<s>$1</s>', $line);
 
+        // Only named, predefined styles can be emitted. No author-supplied CSS or attributes.
+        $line = (string) preg_replace('/\[color=(blue|green|red|amber|violet)\]([^\n]+?)\[\/color\]/u', '<span data-fx-color="$1">$2</span>', $line);
+        $line = (string) preg_replace('/\[u\]([^\n]+?)\[\/u\]/u', '<u>$1</u>', $line);
+        $line = (string) preg_replace('/\[highlight\]([^\n]+?)\[\/highlight\]/u', '<mark data-fx-mark="highlight">$1</mark>', $line);
+        $line = (string) preg_replace('/\[note\]([^\n]+?)\[\/note\]/u', '<span data-fx-mark="note">$1</span>', $line);
         return (string) preg_replace_callback('/\x01(\d+)\x01/', static fn (array $m): string => $stash[(int) $m[1]] ?? '', $line);
     }
 }

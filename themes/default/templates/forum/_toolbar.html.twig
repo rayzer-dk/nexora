@@ -6,5 +6,10 @@
     <button type="button" data-fx-line="> " title="{{ ui_text('forum_tb_quote') }}" aria-label="{{ ui_text('forum_tb_quote') }}">{{ ui_icon('quote', 16) }}</button>
     <button type="button" data-fx-line="- " title="{{ ui_text('forum_tb_list') }}" aria-label="{{ ui_text('forum_tb_list') }}">{{ ui_icon('list', 16) }}</button>
     <button type="button" data-fx-link title="{{ ui_text('forum_tb_link') }}" aria-label="{{ ui_text('forum_tb_link') }}">{{ ui_icon('link', 16) }}</button>
+<button type="button" data-fx-wrap="[u]" data-fx-end="[/u]" title="{{ ui_text('forum_tb_underline') }}" aria-label="{{ ui_text('forum_tb_underline') }}">{{ ui_icon('underline',16) }}</button>
+    {% for tone in ['blue','green','red','amber','violet'] %}<button type="button" data-fx-wrap="[color={{ tone }}]" data-fx-end="[/color]" data-fx-color="{{ tone }}" class="fx-color-choice" title="{{ ui_text('forum_color_' ~ tone) }}" aria-label="{{ ui_text('forum_color_' ~ tone) }}">A</button>{% endfor %}
+    <button type="button" data-fx-wrap="[highlight]" data-fx-end="[/highlight]" title="{{ ui_text('forum_tb_highlight') }}" aria-label="{{ ui_text('forum_tb_highlight') }}">{{ ui_icon('highlighter',16) }}</button>
+    <button type="button" data-fx-wrap="[note]" data-fx-end="[/note]" title="{{ ui_text('forum_tb_note') }}" aria-label="{{ ui_text('forum_tb_note') }}">{{ ui_icon('info',16) }}</button>
+    <button type="button" data-fx-line="1. " title="{{ ui_text('forum_tb_ordered') }}" aria-label="{{ ui_text('forum_tb_ordered') }}">{{ ui_icon('list-ordered',16) }}</button>
     <button type="button" data-fx-rich-toggle data-preview-url="{{ path('storefront_forum_editor_preview') }}" data-preview-token="{{ csrf_token('forum_editor_preview') }}" data-visual-label="{{ ui_text('forum_editor_visual') }}" data-source-label="{{ ui_text('forum_editor_source') }}" data-error-label="{{ ui_text('forum_editor_error') }}" aria-pressed="false">{{ ui_icon('eye',16) }} <span>{{ ui_text('forum_editor_visual') }}</span></button>
 </span>
