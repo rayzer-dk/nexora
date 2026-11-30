@@ -11,7 +11,7 @@ use Doctrine\DBAL\Connection;
 /** Up and down votes, the "solution" mark, member ranks and reputation, who is online and the forum statistics. */
 final readonly class ForumEngagementService
 {
-    /** Points a member needs for each rank: posts + 3 × reputation. The key is the translation suffix. */
+    /** Points a member needs for each rank: posts and membership age. The key is the translation suffix. */
     private const RANKS = [5 => 'veteran', 4 => 'expert', 3 => 'active', 2 => 'member'];
     private const RANK_POINTS = [5 => 400, 4 => 120, 3 => 30, 2 => 5];
     public const REACTIONS = ['helpful' => 3, 'thanks' => 2, 'insightful' => 2, 'agree' => 1, 'celebrate' => 1];
@@ -145,7 +145,7 @@ final readonly class ForumEngagementService
     }
 
     /**
-     * Posts, reputation and rank of several members at once.
+     * Posts, independent karma and rank of several members at once.
      *
      * @param list<int> $customerIds
      * @return array<int,array{posts:int,reputation:int,rank:string,avatar:?string,points:int,days:int,solutions:int,badges:list<string>,progress:int,next_rank:?string}>
@@ -163,9 +163,7 @@ final readonly class ForumEngagementService
             [$storeId, ...$ids],
         );
         $votes = $this->connection->fetchAllKeyValue(
-            "SELECT p.customer_id,SUM(CASE WHEN r.reaction IN ('like','up','agree','celebrate') THEN 1 WHEN r.reaction IN ('thanks','insightful') THEN 2 WHEN r.reaction='helpful' THEN 3 WHEN r.reaction='down' THEN -1 ELSE 0 END)
-             FROM mc_forum_reaction r JOIN mc_forum_post p ON p.id=r.post_id JOIN mc_forum_topic t ON t.id=p.topic_id JOIN mc_forum_board b ON b.id=t.board_id
-             WHERE b.store_id=? AND b.status='active' AND t.status='published' AND p.status='published' AND r.customer_id<>p.customer_id AND p.customer_id IN ({$in}) GROUP BY p.customer_id",
+            "SELECT recipient_id,COUNT(*) FROM mc_forum_karma WHERE store_id=? AND recipient_id IN ({$in}) GROUP BY recipient_id",
             [$storeId, ...$ids],
         );
         $solutions = $this->connection->fetchAllKeyValue(
@@ -178,11 +176,11 @@ final readonly class ForumEngagementService
         $out = [];
         foreach ($ids as $id) {
             $count = (int) ($posts[$id] ?? 0);
-            $reputation = (int) ($votes[$id] ?? 0) + 5 * (int) ($solutions[$id] ?? 0);
+            $reputation = (int) ($votes[$id] ?? 0);
             $avatar = trim((string) ($avatars[$id] ?? ''));
             $age = (int)($days[$id] ?? 0);
             $solved = (int)($solutions[$id] ?? 0);
-            $points = $count + 3 * max(0,$reputation) + min(120,intdiv($age,30));
+            $points = $count + min(120,intdiv($age,30));
             $rank = $this->rank($points);
             $badges = [];
             foreach (['first_post'=>$count>=1,'helper'=>$solved>=1,'problem_solver'=>$solved>=10,'respected'=>$reputation>=25,'contributor'=>$count>=100,'anniversary'=>$age>=365,'longtime'=>$age>=1095] as $badge=>$earned) {
@@ -206,6 +204,28 @@ final readonly class ForumEngagementService
         }
 
         return $out;
+    }
+
+    public function hasGivenKarma(int $storeId, int $voterId, int $recipientId): bool
+    {
+        return (bool) $this->connection->fetchOne('SELECT 1 FROM mc_forum_karma WHERE store_id=? AND voter_id=? AND recipient_id=?', [$storeId, $voterId, $recipientId]);
+    }
+
+    public function giveKarma(int $storeId, int $voterId, int $recipientId): bool
+    {
+        if ($storeId <= 0 || $voterId <= 0 || $recipientId <= 0 || $voterId === $recipientId) {
+            return false;
+        }
+        $recipient = $this->connection->fetchOne("SELECT 1 FROM mc_forum_profile p JOIN mc_customer c ON c.id=p.customer_id WHERE p.store_id=? AND p.customer_id=? AND c.status='active'", [$storeId, $recipientId]);
+        if (!$recipient) {
+            return false;
+        }
+        try {
+            $this->connection->insert('mc_forum_karma', ['store_id'=>$storeId,'voter_id'=>$voterId,'recipient_id'=>$recipientId,'created_at'=>$this->now()]);
+        } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+            return false;
+        }
+        return true;
     }
 
     private function rank(int $points): string
