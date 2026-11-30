@@ -63,6 +63,23 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await thanks.click();
   await expect(thanks).toHaveAttribute('aria-pressed','false');
 
+  // Karma is a single member-to-member vote, independent of post reactions.
+  const memberHref = await post.locator('.fx-author__name').getAttribute('href');
+  expect(memberHref).toBeTruthy();
+  await page.goto(memberHref!);
+  const karmaScore = page.locator('[data-forum-karma-score]');
+  const karmaBefore = Number(await karmaScore.innerText());
+  const karmaForm = page.locator('form').filter({has:page.locator('[data-forum-karma-give]')});
+  const karmaAction = await karmaForm.getAttribute('action');
+  const karmaToken = await karmaForm.locator('input[name="_csrf_token"]').inputValue();
+  await karmaForm.locator('button').click();
+  await expect(karmaScore).toHaveText(String(karmaBefore + 1));
+  await expect(page.locator('[data-forum-karma-give]')).toHaveCount(0);
+  await page.request.post(karmaAction!, {form:{_csrf_token:karmaToken}});
+  await page.reload();
+  await expect(karmaScore).toHaveText(String(karmaBefore + 1));
+  await page.goto('/forum/t/1/welcome-demo');
+
   const favorite = page.locator('.fx-head__actions form button').first();
   await expect(favorite).toHaveAttribute('aria-pressed', 'false');
   await Promise.all([page.waitForLoadState('domcontentloaded'), favorite.click()]);
