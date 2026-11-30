@@ -63,8 +63,12 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await thanks.click();
   await expect(thanks).toHaveAttribute('aria-pressed','false');
 
-  // Karma is a single member-to-member vote, independent of post reactions.
-  const memberHref = await post.locator('.fx-author__name').getAttribute('href');
+  // The shop-team post is not a member profile; the seeded demo reply belongs to a real demo member.
+  await expect(post.locator('strong.fx-author__name')).toBeVisible();
+  await expect(post.locator('a.fx-author__name')).toHaveCount(0);
+  const memberLink = page.locator('.fx-post a.fx-author__name').first();
+  await expect(memberLink).toBeVisible();
+  const memberHref = await memberLink.getAttribute('href');
   expect(memberHref).toBeTruthy();
   await page.goto(memberHref!);
   const karmaScore = page.locator('[data-forum-karma-score]');
@@ -79,6 +83,8 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await page.reload();
   await expect(karmaScore).toHaveText(String(karmaBefore + 1));
   await page.goto('/forum/t/1/welcome-demo');
+  const cookieConsent = page.locator('[data-commerce-consent] [data-consent-accept-all]');
+  if (await cookieConsent.isVisible()) await cookieConsent.click();
 
   const favorite = page.locator('.fx-head__actions form button').first();
   await expect(favorite).toHaveAttribute('aria-pressed', 'false');

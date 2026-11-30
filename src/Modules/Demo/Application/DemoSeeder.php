@@ -244,8 +244,8 @@ final readonly class DemoSeeder implements DemoDataInstallerInterface
             $showcase = $this->seedBlogShowcase($db, $ctx['store_id'], $now, $ctx['locale']);
             $this->seedInformationPagesDemo($db, $ctx['store_id'], $now, $ctx['locale']);
             $this->seedPromotionDemo($db, $ctx['store_id'], $now);
-            $this->seedForumDemo($db, $ctx['store_id'], $now);
             $commerce = $this->commerce->install($db, $ctx, $productIds);
+            $this->seedForumDemo($db, $ctx['store_id'], $now);
             $promoTitles = [];
             foreach (array_merge([$ctx['locale']], $this->extraLocales($db, $ctx['store_id'], $ctx['locale'])) as $promoLocale) {
                 $promoTitles[$promoLocale] = (string) ($this->loadDemoCatalog($promoLocale, $ctx['currency'])['categories'][2]['name'] ?? '');
@@ -781,6 +781,29 @@ final readonly class DemoSeeder implements DemoDataInstallerInterface
         $db->insert('mc_forum_topic',['public_id'=>$topicPublic,'board_id'=>(int)$boardId,'slug'=>'welcome-demo','title'=>\Commerce\Core\I18n\CanonicalUiText::get('php.modules.demo.application.demoseeder.laskavo_prosymo_do_demonstratsiinoho_forumu'),'author_name'=>\Commerce\Core\I18n\CanonicalUiText::get('php.modules.demo.application.demoseeder.komanda_modern_commerce'),'status'=>'published','is_pinned'=>1,'is_locked'=>0,'created_at'=>$now,'updated_at'=>$now,'published_at'=>$now,'last_post_at'=>$now]);
         $topicId=(int)$db->lastInsertId();
         $db->insert('mc_forum_post',['public_id'=>$this->publicIds->binary(),'topic_id'=>$topicId,'author_name'=>\Commerce\Core\I18n\CanonicalUiText::get('php.modules.demo.application.demoseeder.komanda_modern_commerce'),'body_text'=>\Commerce\Core\I18n\CanonicalUiText::get('php.modules.demo.application.demoseeder.tse_demonstratsiina_tema_forum_bloh_mahazyn_i_konten'),'status'=>'published','created_at'=>$now,'updated_at'=>$now,'published_at'=>$now]);
+
+        // A demo discussion also includes an actual demo member, distinct from the shop-team author.
+        // Use the existing synthetic commerce customer; the demo uninstall removes the same customer.
+        if (!$db->createSchemaManager()->tablesExist(['mc_forum_profile'])) { return; }
+        $member = $db->fetchAssociative(
+            "SELECT c.id FROM mc_customer c JOIN mc_store_customer sc ON sc.customer_id=c.id WHERE sc.store_id=? AND c.email_normalized=? AND c.status='active' LIMIT 1",
+            [$storeId, 'olena.kovalenko@' . DemoCommerceSeeder::EMAIL_DOMAIN],
+        );
+        if ($member === false) { return; }
+        $memberId = (int) $member['id'];
+        $nickname = 'olena-demo-' . $memberId;
+        if (!$db->fetchOne('SELECT 1 FROM mc_forum_profile WHERE store_id=? AND customer_id=?', [$storeId,$memberId])) {
+            $db->insert('mc_forum_profile', [
+                'store_id'=>$storeId,'customer_id'=>$memberId,'nickname'=>$nickname,
+                'show_email'=>0,'show_phone'=>0,'allow_private_messages'=>1,
+                'created_at'=>$now,'updated_at'=>$now,
+            ]);
+        }
+        $db->insert('mc_forum_post', [
+            'public_id'=>$this->publicIds->binary(),'topic_id'=>$topicId,'customer_id'=>$memberId,
+            'author_name'=>$nickname,'body_text'=>\Commerce\Core\I18n\CanonicalUiText::get('demo.commerce.inquiry.6'),
+            'status'=>'published','created_at'=>$now,'updated_at'=>$now,'published_at'=>$now,
+        ]);
     }
 
     /** @return array<string,mixed> */
