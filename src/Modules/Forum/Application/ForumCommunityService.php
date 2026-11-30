@@ -14,30 +14,66 @@ final readonly class ForumCommunityService
     {
     }
 
-    /** @return list<array<string,mixed>> */
-    public function search(int $storeId, string $query, int $limit = 50): array
+    /** @param array<string,mixed> $filters
+     * @return list<array<string,mixed>>
+     */
+    public function search(int $storeId, string $query, int $limit = 50, array $filters = [], int $offset = 0): array
     {
-        $query = trim(preg_replace('/\s+/u', ' ', strip_tags($query)) ?? '');
-        if (mb_strlen($query, 'UTF-8') < 2) {
+        $query = trim(preg_replace('/\s+/u', ' ', strip_tags(mb_substr($query, 0, 200))) ?? '');
+        if ($query !== '' && mb_strlen($query, 'UTF-8') < 2) {
             return [];
         }
         $limit = max(1, min(100, $limit));
-        $needle = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $query) . '%';
-
+        $offset = max(0, min(30000, $offset));
+        $params = [$storeId];
+        $conditions = ["b.store_id=?", "b.status='active'", "t.status='published'"];
+        $scope = $filters['scope'] ?? 'all';
+        if ($query !== '') {
+            $needle = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $query) . '%';
+            $body = "EXISTS (SELECT 1 FROM mc_forum_post p WHERE p.topic_id=t.id AND p.status='published' AND p.body_text LIKE ? ESCAPE '!')";
+            $conditions[] = $scope === 'title' ? "t.title LIKE ? ESCAPE '!'" : ($scope === 'body' ? $body : "(t.title LIKE ? ESCAPE '!' OR {$body})");
+            $params[] = $needle;
+            if ($scope !== 'title' && $scope !== 'body') {
+                $params[] = $needle;
+            }
+        }
+        if (!empty($filters['board'])) {
+            $conditions[] = 'b.slug=?';
+            $params[] = (string) $filters['board'];
+        }
+        if (!empty($filters['tag'])) {
+            $conditions[] = 'EXISTS (SELECT 1 FROM mc_forum_topic_tag ft WHERE ft.topic_id=t.id AND ft.tag=?)';
+            $params[] = (string) $filters['tag'];
+        }
+        if (($filters['state'] ?? '') === 'solved') {
+            $conditions[] = 't.solved_post_id>0';
+        } elseif (($filters['state'] ?? '') === 'unsolved') {
+            $conditions[] = '(t.solved_post_id IS NULL OR t.solved_post_id=0)';
+        } elseif (($filters['state'] ?? '') === 'unanswered') {
+            $conditions[] = "(SELECT COUNT(*) FROM mc_forum_post p WHERE p.topic_id=t.id AND p.status='published')<=1";
+        }
+        $period = (int) ($filters['days'] ?? 0);
+        if (in_array($period, [7,30,90,365], true)) {
+            $conditions[] = "COALESCE(t.last_post_at,t.published_at,t.created_at)>=DATE_SUB(UTC_TIMESTAMP(), INTERVAL {$period} DAY)";
+        }
+        $order = match ($filters['sort'] ?? '') {
+            'new' => 'COALESCE(t.published_at,t.created_at) DESC,t.id DESC',
+            'views' => 't.views_count DESC,t.id DESC',
+            'replies' => 'post_count DESC,t.id DESC',
+            default => 'active_at DESC,t.id DESC',
+        };
+        $where = implode(' AND ', $conditions);
         return $this->connection->fetchAllAssociative(
-            "SELECT DISTINCT t.id,t.title,t.slug,b.slug AS board_slug,b.name AS board_name,
+            "SELECT t.id,t.title,t.slug,b.slug AS board_slug,b.name AS board_name,b.appearance_color,t.is_pinned,t.is_locked,t.solved_post_id,t.views_count,
                     CASE WHEN t.customer_id IS NOT NULL THEN COALESCE(NULLIF(fp.nickname,''),CONCAT('member-',LOWER(SUBSTRING(HEX(c.public_id),1,8)))) ELSE t.author_name END AS author_name,
-                    t.last_post_at,t.published_at,t.created_at
-             FROM mc_forum_topic t
-             JOIN mc_forum_board b ON b.id=t.board_id
+                    fp.avatar_url AS avatar,t.published_at,t.created_at,COALESCE(t.last_post_at,t.published_at,t.created_at) AS active_at,
+                    (SELECT COUNT(*) FROM mc_forum_post pp WHERE pp.topic_id=t.id AND pp.status='published') AS post_count,
+                    (SELECT GROUP_CONCAT(ft.tag ORDER BY ft.tag SEPARATOR ',') FROM mc_forum_topic_tag ft WHERE ft.topic_id=t.id) AS tags
+             FROM mc_forum_topic t JOIN mc_forum_board b ON b.id=t.board_id
              LEFT JOIN mc_customer c ON c.id=t.customer_id
              LEFT JOIN mc_forum_profile fp ON fp.customer_id=t.customer_id AND fp.store_id=b.store_id
-             LEFT JOIN mc_forum_post p ON p.topic_id=t.id AND p.status='published'
-             WHERE b.store_id=? AND b.status='active' AND t.status='published'
-               AND (t.title LIKE ? ESCAPE '!' OR p.body_text LIKE ? ESCAPE '!')
-             ORDER BY COALESCE(t.last_post_at,t.published_at,t.created_at) DESC,t.id DESC
-             LIMIT {$limit}",
-            [$storeId, $needle, $needle],
+             WHERE {$where} ORDER BY {$order} LIMIT {$limit} OFFSET {$offset}",
+            $params,
         );
     }
 

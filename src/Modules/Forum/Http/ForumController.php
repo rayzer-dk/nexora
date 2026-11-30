@@ -490,12 +490,36 @@ final class ForumController extends AbstractController
     public function search(Request $request): Response
     {
         $context = $this->contexts->resolve($request);
-        $query = trim((string) $request->query->get('q', ''));
+        $query = mb_substr(trim((string) $request->query->get('q', '')), 0, 200);
+        $boards = $this->forum->boards($context->storeId);
+        $board = (string) $request->query->get('board', '');
+        $board = in_array($board, array_column($boards, 'slug'), true) ? $board : '';
+        $filters = [
+            'board' => $board,
+            'tag' => \Commerce\Modules\Forum\Application\ForumTaxonomy::tags((string) $request->query->get('tag', ''))[0] ?? '',
+            'scope' => (string) $request->query->get('scope', 'all'),
+            'state' => (string) $request->query->get('state', ''),
+            'sort' => (string) $request->query->get('sort', 'activity'),
+            'days' => $request->query->getInt('days', 0),
+        ];
+        foreach (['scope' => ['all','title','body'], 'state' => ['','solved','unsolved','unanswered'], 'sort' => ['activity','new','views','replies'], 'days' => [0,7,30,90,365]] as $key => $allowed) {
+            if (!in_array($filters[$key], $allowed, true)) {
+                $filters[$key] = $allowed[0];
+            }
+        }
+        $searched = $request->query->has('q') || $board !== '' || $filters['tag'] !== '';
+        $page = max(1, min(1000, $request->query->getInt('page', 1)));
+        $results = $searched ? $this->community->search($context->storeId, $query, 31, $filters, ($page - 1) * 30) : [];
         return $this->render('@storefront/forum/search.html.twig', [
-            'page_title' => 'Forum search',
+            'page_title' => \Commerce\Core\I18n\CanonicalUiText::get('forum_search'),
             'store_name' => $context->storeName,
             'query' => $query,
-            'results' => $query !== '' ? $this->community->search($context->storeId, $query) : [],
+            'boards' => $boards,
+            'filters' => $filters,
+            'searched' => $searched,
+            'page' => $page,
+            'has_more' => count($results) > 30 && $page < 1000,
+            'results' => array_slice($results, 0, 30),
             'seo_head' => ['robots' => 'noindex,follow'],
         ]);
     }

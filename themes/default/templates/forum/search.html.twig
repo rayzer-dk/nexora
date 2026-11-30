@@ -1,23 +1,21 @@
 {% extends '@storefront/base.html.twig' %}{% set page_css = 'forum' %}
 {% block body %}
-<section class="forum-shell shell">
-    <nav class="forum-breadcrumbs" aria-label="{{ ui_text('navigation') }}"><a href="/forum">{{ ui_text('forum') }}</a><span class="breadcrumbs__sep" aria-hidden="true">{{ ui_icon('chevron-right', 14) }}</span><span>{{ ui_text('forum_search') }}</span></nav>
-    <header class="forum-hero forum-hero--compact">
-        <div><span class="eyebrow">Community</span><h1>{{ ui_text('forum_search') }}</h1><p>{{ ui_text('forum_search_intro') }}</p></div>
-        <form method="get" action="{{ path('storefront_forum_search') }}" class="forum-search"><input type="search" name="q" value="{{ query }}" minlength="2" required placeholder="{{ ui_text('forum_search_placeholder') }}" aria-label="{{ ui_text('forum_search') }}"><button type="submit" class="button button--primary">{{ ui_text('search') }}</button></form>
-    </header>
-    {% if query %}
-        <div class="forum-topic-list">
-            {% for item in results %}
-                <a class="forum-topic-row" href="{{ path('storefront_forum_topic',{id:item.id,slug:item.slug}) }}">
-                    <span class="forum-topic-row__status badge">{{ item.board_name }}</span>
-                    <span class="forum-topic-row__body"><strong>{{ item.title }}</strong><small>{{ item.author_name }} · {{ item.last_post_at|default(item.published_at)|default(item.created_at) }}</small></span>
-                    <span class="forum-topic-row__arrow" aria-hidden="true">{{ ui_icon('chevron-right', 20) }}</span>
-                </a>
-            {% else %}
-                <div class="forum-empty"><h2>{{ ui_text('forum_no_results') }}</h2><p>{{ ui_text('forum_try_other') }}</p></div>
-            {% endfor %}
-        </div>
+<section class="fx shell">
+    <nav class="fx-crumbs" aria-label="{{ ui_text('navigation') }}"><a href="{{ path('storefront_forum_index') }}">{{ ui_text('forum') }}</a>{{ ui_icon('chevron-right',14) }}<span>{{ ui_text('forum_search') }}</span></nav>
+    <header class="fx-head"><div><h1>{{ ui_text('forum_search') }}</h1><p>{{ ui_text('forum_search_intro') }}</p></div></header>
+    <form method="get" action="{{ path('storefront_forum_search') }}" class="fx-panel fx-advanced-search" data-forum-search>
+        <label class="fx-search-wide"><span>{{ ui_text('forum_search') }}</span><input type="search" name="q" maxlength="200" minlength="2" value="{{ query }}" placeholder="{{ ui_text('forum_search_placeholder') }}"></label>
+        <label><span>{{ ui_text('forum_hub_categories') }}</span><select name="board"><option value="">{{ ui_text('forum_hub_all_categories') }}</option>{% for category in boards %}<option value="{{ category.slug }}"{{ filters.board == category.slug ? ' selected' : '' }}>{{ category.name }}</option>{% endfor %}</select></label>
+        <label><span>{{ ui_text('forum_taxonomy_tags') }}</span><input name="tag" maxlength="40" value="{{ filters.tag }}"></label>
+        <label><span>{{ ui_text('forum_search_scope') }}</span><select name="scope">{% for key in ['all','title','body'] %}<option value="{{ key }}"{{ filters.scope == key ? ' selected' : '' }}>{{ ui_text('forum_search_scope_' ~ key) }}</option>{% endfor %}</select></label>
+        <label><span>{{ ui_text('forum_search_state') }}</span><select name="state">{% for key,label in {'':ui_text('forum_search_all_states'),solved:ui_text('forum_solved'),unsolved:ui_text('forum_search_unsolved'),unanswered:ui_text('forum_hub_unanswered')} %}<option value="{{ key }}"{{ filters.state == key ? ' selected' : '' }}>{{ label }}</option>{% endfor %}</select></label>
+        <label><span>{{ ui_text('forum_search_period') }}</span><select name="days">{% for days in [0,7,30,90,365] %}<option value="{{ days }}"{{ filters.days == days ? ' selected' : '' }}>{{ days == 0 ? ui_text('forum_search_any_time') : ui_text('forum_search_days')|replace({'%days%':days}) }}</option>{% endfor %}</select></label>
+        <label><span>{{ ui_text('forum_sort') }}</span><select name="sort">{% for key in ['activity','new','views','replies'] %}<option value="{{ key }}"{{ filters.sort == key ? ' selected' : '' }}>{{ ui_text('forum_sort_' ~ key) }}</option>{% endfor %}</select></label>
+        <div class="fx-meta fx-search-wide"><button class="button button--primary" type="submit">{{ ui_icon('search',16) }} {{ ui_text('search') }}</button><a class="button button--secondary" href="{{ path('storefront_forum_search') }}">{{ ui_text('forum_search_reset') }}</a></div>
+    </form>
+    {% if searched %}
+        <div class="fx-topics" data-forum-search-results>{% for item in results %}{% include '@storefront/forum/_topic_row.html.twig' with {topic:item,show_board:true} only %}{% else %}<div class="fx-empty"><h2>{{ ui_text('forum_no_results') }}</h2><p>{{ ui_text('forum_try_other') }}</p></div>{% endfor %}</div>
+        <nav class="forum-pagination" aria-label="{{ ui_text('pagination') }}">{% if page > 1 %}<a class="button button--secondary" href="{{ path('storefront_forum_search',filters|merge({q:query,page:page-1})) }}">{{ ui_text('previous') }}</a>{% endif %}<span>{{ ui_text('forum_hub_page') }} {{ page }}</span>{% if has_more %}<a class="button button--secondary" href="{{ path('storefront_forum_search',filters|merge({q:query,page:page+1})) }}">{{ ui_text('next') }}</a>{% endif %}</nav>
     {% endif %}
 </section>
 {% endblock %}
