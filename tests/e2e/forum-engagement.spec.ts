@@ -5,6 +5,8 @@ import { expectNoServerError } from './helpers';
 test('forum votes, favorites and the formatting toolbar work for a signed-in member', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-desktop', 'Mutating forum flow runs once per CI database.');
 
+  // This scenario covers registration, verification, karma, editor, avatar and a new topic.
+  test.setTimeout(60_000);
   const suffix = `${Date.now()}-${testInfo.retry}`;
   const email = `e2e-forum-${suffix}@example.test`;
   const password = 'Nexora-Customer-2026!';
@@ -149,6 +151,10 @@ test('forum votes, favorites and the formatting toolbar work for a signed-in mem
   await topicForm.locator('.fx-pollform summary').click();
   await topicForm.locator('input[name="poll_question"]').fill('Best colour?');
   await topicForm.locator('textarea[name="poll_options"]').fill('Red\nBlue');
+  // A poll is an inline disclosure, not a dismiss-on-outside-click popover.
+  await topicForm.locator('input[name="title"]').click();
+  await expect(topicForm.locator('.fx-pollform')).toHaveJSProperty('open', true);
+  await expect(topicForm.locator('input[name="poll_question"]')).toHaveValue('Best colour?');
   // Respect the minimum form age enforced by the public anti-spam guard.
   await page.waitForTimeout(1500);
   const [submitted] = await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), topicForm.locator('button[type="submit"]').click()]);
