@@ -1107,29 +1107,40 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         } else {
             // Shared characteristics only refine the order among products of the same category or brand: store-wide
             // values ("warranty 1 year", "ships in 1-2 days") would otherwise make water "similar" to headphones.
-            $sql = "SELECT p2.id,
-                           (CASE WHEN p2.brand_id=p1.brand_id AND p1.brand_id IS NOT NULL THEN 6 ELSE 0 END) brand_score,
-                           (SELECT COUNT(*)*10 FROM mc_product_category c1 JOIN mc_product_category c2 ON c2.category_id=c1.category_id WHERE c1.product_id=p1.id AND c2.product_id=p2.id) category_score,
-                           (SELECT COUNT(*)*2 FROM mc_product_attribute_value a1 JOIN mc_product_attribute_value a2 ON a2.attribute_id=a1.attribute_id AND a2.product_id=p2.id
-                            WHERE a1.product_id=p1.id AND COALESCE(a1.value_text,'')=COALESCE(a2.value_text,'') AND COALESCE(a1.value_decimal,-999999)=COALESCE(a2.value_decimal,-999999) AND COALESCE(a1.value_boolean,-1)=COALESCE(a2.value_boolean,-1)) attribute_score
-                    FROM mc_product p1
-                    CROSS JOIN (
-                        SELECT same_brand.id AS product_id FROM mc_product source
-                        JOIN mc_product same_brand ON same_brand.brand_id=source.brand_id
-                        WHERE source.id=?
-                        UNION
-                        SELECT other.product_id FROM mc_product_category own
-                        JOIN mc_product_category other ON other.category_id=own.category_id
-                        WHERE own.product_id=?
+            // Aggregate category and brand scores once rather than running a category count for each candidate.
+            // UNION ALL preserves both contributions when a product shares the brand AND categories.
+            $hasAttributes = (bool) $this->connection->fetchOne(
+                'SELECT 1 FROM mc_product_attribute_value WHERE product_id=? LIMIT 1',
+                [$productId],
+            );
+            $attributeScore = $hasAttributes
+                ? "(SELECT COUNT(*)*2 FROM mc_product_attribute_value a1 JOIN mc_product_attribute_value a2 ON a2.attribute_id=a1.attribute_id AND a2.product_id=p2.id
+                    WHERE a1.product_id=? AND COALESCE(a1.value_text,'')=COALESCE(a2.value_text,'') AND COALESCE(a1.value_decimal,-999999)=COALESCE(a2.value_decimal,-999999) AND COALESCE(a1.value_boolean,-1)=COALESCE(a2.value_boolean,-1))"
+                : '0';
+            $sql = "SELECT p2.id
+                    FROM (
+                        SELECT product_id,SUM(score) AS base_score FROM (
+                            SELECT same_brand.id AS product_id,6 AS score FROM mc_product source
+                            JOIN mc_product same_brand ON same_brand.brand_id=source.brand_id
+                            WHERE source.id=?
+                            UNION ALL
+                            SELECT other.product_id,10 AS score FROM mc_product_category own
+                            JOIN mc_product_category other ON other.category_id=own.category_id
+                            WHERE own.product_id=?
+                        ) contributions GROUP BY product_id
                     ) candidates
                     JOIN mc_product p2 ON p2.id=candidates.product_id AND p2.id NOT IN ({$notIn}) AND p2.status='published'
                     JOIN mc_store_product sp2 ON sp2.product_id=p2.id AND sp2.store_id=? AND sp2.status='active'
                     JOIN mc_market_product mp2 ON mp2.product_id=p2.id AND mp2.market_id=? AND mp2.status='active'
-                    WHERE p1.id=? AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p2.id AND pxh.hidden=1)
-                    HAVING category_score>0 OR brand_score>0
-                    ORDER BY category_score+brand_score+attribute_score DESC,p2.id DESC LIMIT {$limit}";
-            $params = [$productId,$productId,...$excluded,$context->storeId,$context->marketId,$productId];
-            $ids = array_map('intval', $this->connection->fetchFirstColumn($sql, $params));
+                    WHERE NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p2.id AND pxh.hidden=1)
+                    ORDER BY candidates.base_score+{$attributeScore} DESC,p2.id DESC LIMIT {$limit}";
+            $params = [$productId,$productId,...$excluded,$context->storeId,$context->marketId];
+            if ($hasAttributes) {
+                $params[] = $productId;
+            }
+            $load = fn (): array => array_map('intval', $this->connection->fetchFirstColumn($sql, $params));
+            // Only non-commercial candidate IDs are memoized. The stock filter below and row hydration remain live.
+            $ids = $this->queryMemo !== null ? $this->queryMemo->remember($sql, $params, $load) : $load();
         }
 
         if (!$inStockOnly || $ids === []) {

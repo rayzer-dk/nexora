@@ -9,6 +9,9 @@ use Commerce\Core\I18n\LocaleFlag;
 use Commerce\Modules\Storefront\Domain\StorefrontContext;
 use Commerce\Modules\Storefront\Infrastructure\StorefrontContextResolver;
 use Doctrine\DBAL\Connection;
+use Commerce\Modules\Storefront\Infrastructure\StorefrontCacheVersion;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Extension\AbstractExtension;
@@ -36,6 +39,8 @@ final class StorefrontChromeExtension extends AbstractExtension
         private readonly RequestStack $requests,
         private readonly StorefrontLayoutExtension $layout,
         private readonly \Commerce\Modules\Storefront\Infrastructure\LocalePrefixes $prefixes,
+        private readonly CacheInterface $cache,
+        private readonly StorefrontCacheVersion $version,
     ) {
     }
 
@@ -75,23 +80,39 @@ final class StorefrontChromeExtension extends AbstractExtension
         };
         $collect($tree);
         $photos = [];
-        if ($missing !== []) {
+        [, $context] = $this->requestAndContext();
+        if ($missing !== [] && $context !== null) {
+            sort($missing, SORT_NUMERIC);
+            $key = 'storefront.mega-photos.' . hash('sha256', serialize([$this->version->current(), $context->storeId, $context->marketId, $missing]));
             try {
-                $rows = $this->db->fetchAllAssociative(
-                    "SELECT c.id,(SELECT ma.storage_key FROM mc_product_category pcx JOIN mc_product px ON px.id=pcx.product_id AND px.status='published'
-                        JOIN mc_product_media pm ON pm.product_id=px.id AND pm.role IN ('primary','gallery') JOIN mc_media_asset ma ON ma.id=pm.media_asset_id
-                        WHERE pcx.category_id=c.id ORDER BY (pm.role='primary') DESC,pm.sort_order ASC,px.id ASC LIMIT 1) AS image_key
-                     FROM mc_category c WHERE c.id IN (" . implode(',', array_fill(0, count($missing), '?')) . ')',
-                    $missing,
-                );
-                foreach ($rows as $row) {
-                    $key = $row['image_key'] ?? null;
-                    if (is_string($key) && trim($key) !== '' && !str_contains($key, '..')) {
-                        $photos[(int) $row['id']] = '/media/' . ltrim(str_replace('\\', '/', trim($key)), '/');
+                // Cache missing photos too: a media-less category must not scan its product membership on every page.
+                $photos = $this->cache->get($key, function (ItemInterface $item) use ($missing, $context): array {
+                    $rows = $this->db->fetchAllAssociative(
+                        "SELECT c.id,(SELECT ma.storage_key FROM mc_product_category pcx
+                            JOIN mc_product px ON px.id=pcx.product_id AND px.status='published'
+                            JOIN mc_store_product sp ON sp.product_id=px.id AND sp.store_id=? AND sp.status='active'
+                            JOIN mc_market_product mp ON mp.product_id=px.id AND mp.market_id=? AND mp.status='active'
+                            JOIN mc_product_media pm ON pm.product_id=px.id AND pm.role IN ('primary','gallery')
+                            JOIN mc_media_asset ma ON ma.id=pm.media_asset_id
+                            WHERE pcx.category_id=c.id AND NOT EXISTS (SELECT 1 FROM mc_product_extra x WHERE x.product_id=px.id AND x.hidden=1)
+                              AND (sp.published_at IS NULL OR sp.published_at<=UTC_TIMESTAMP(6))
+                              AND (mp.published_at IS NULL OR mp.published_at<=UTC_TIMESTAMP(6))
+                            ORDER BY (pm.role='primary') DESC,pm.sort_order ASC,px.id ASC LIMIT 1) AS image_key
+                         FROM mc_category c WHERE c.id IN (" . implode(',', array_fill(0, count($missing), '?')) . ')',
+                        [$context->storeId, $context->marketId, ...$missing],
+                    );
+                    $result = [];
+                    foreach ($rows as $row) {
+                        $storageKey = $row['image_key'] ?? null;
+                        if (is_string($storageKey) && trim($storageKey) !== '' && !str_contains($storageKey, '..')) {
+                            $result[(int) $row['id']] = '/media/' . ltrim(str_replace('\\', '/', trim($storageKey)), '/');
+                        }
                     }
-                }
+                    $item->expiresAfter(60);
+                    return $result;
+                }, 0.0);
             } catch (\Throwable) {
-                // photos are decoration; the placeholder covers for them
+                // Photos are decoration; the placeholder covers for them, and failures are not cached.
             }
         }
         $fill = static function (array $nodes) use (&$fill, $photos): array {

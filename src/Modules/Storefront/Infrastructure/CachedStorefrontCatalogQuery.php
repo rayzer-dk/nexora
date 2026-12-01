@@ -129,8 +129,9 @@ final readonly class CachedStorefrontCatalogQuery
                 $item->expiresAfter(min(60, $precomputed['ttl']));
                 return $precomputed['payload'];
             }
+            $result = $this->inner->catalogFacets($context, $categoryId);
             $item->expiresAfter(60);
-            return $this->inner->catalogFacets($context, $categoryId);
+            return $result;
         }, 0.0);
     }
 
@@ -147,8 +148,9 @@ final readonly class CachedStorefrontCatalogQuery
     public function productByPublicId(StorefrontContext $context, string $publicId, ?string $selectedVariantPublicId = null): ?array
     {
         return $this->cache->get($this->key('product', $context, [$publicId, $selectedVariantPublicId]), function (ItemInterface $item) use ($context, $publicId, $selectedVariantPublicId): ?array {
+            $result = $this->inner->productByPublicId($context, $publicId, $selectedVariantPublicId);
             $item->expiresAfter(8);
-            return $this->inner->productByPublicId($context, $publicId, $selectedVariantPublicId);
+            return $result;
         }, 0.0);
     }
 
