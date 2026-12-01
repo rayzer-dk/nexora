@@ -17,7 +17,7 @@
     {% if feature in ['builder','media'] %}<link rel="stylesheet" href="{{ vite_asset('assets/admin/admin-builder-media.css', '/assets/admin-builder-media.css') }}">{% endif %}
     {% if feature == 'landing' %}<link rel="stylesheet" href="{{ vite_asset('assets/admin/landing-editor.css', '/assets/landing-editor.css') }}">{% endif %}
 </head>
-<body class="admin-app" data-admin-runtime data-workspace-owner="{{ app.user.publicId|default('') }}" data-workspace-edit="{{ ui_text('admin.dashboard.layout_edit') }}" data-workspace-save="{{ ui_text('admin.dashboard.layout_save') }}" data-workspace-reset="{{ ui_text('admin.dashboard.layout_reset') }}" data-workspace-move="{{ ui_text('admin.dashboard.layout_drag') }}" data-workspace-resize="{{ ui_text('admin.dashboard.layout_drag') }} ↔" data-workspace-storage-error="{{ ui_text('admin.dashboard.layout_cancel') }}">
+<body class="admin-app" data-admin-runtime data-workspace-owner="{{ app.user.publicId|default('') }}" data-workspace-edit="{{ ui_text('admin.workspace.edit') }}" data-workspace-save="{{ ui_text('admin.workspace.save') }}" data-workspace-reset="{{ ui_text('admin.workspace.reset') }}" data-workspace-move="{{ ui_text('admin.workspace.move') }}" data-workspace-resize="{{ ui_text('admin.workspace.resize') }}" data-workspace-storage-error="{{ ui_text('admin.workspace.storage_error') }}">
 <div class="admin-shell">
     <aside class="admin-sidebar" id="admin-sidebar" data-admin-sidebar>
         <a class="admin-sidebar__brand" href="/admin"><img src="/assets/branding/nexora-mark.png" alt="" width="32" height="32"><span><strong>Nexora Commerce</strong><small>{{ ui_text('admin_manage') }}</small></span></a>
@@ -70,7 +70,7 @@
         </nav>
         <script nonce="{{ app.request.attributes.get('_csp_nonce') }}">try{var mcNav=document.querySelector('.admin-nav'),mcNavY=sessionStorage.getItem('mc_admin_nav_scroll');if(mcNav&&mcNavY!==null){mcNav.scrollTop=parseInt(mcNavY,10)||0;}}catch(e){}</script>
         <div class="admin-sidebar__footer">
-            <button type="button" class="admin-icon-button mc-nav-edit" data-workspace-nav-edit aria-pressed="false" aria-label="{{ ui_text('admin.dashboard.layout_edit') }}" title="{{ ui_text('admin.dashboard.layout_edit') }}">{{ ui_icon('pencil',16) }}</button>
+            <button type="button" class="admin-icon-button mc-nav-edit" data-workspace-nav-edit aria-pressed="false" aria-label="{{ ui_text('admin.workspace.edit') }}" title="{{ ui_text('admin.workspace.edit') }}">{{ ui_icon('pencil',16) }}</button>
             <button class="admin-nav__link admin-nav__collapse" type="button" data-sidebar-collapse aria-pressed="false" title="{{ ui_text('admin.nav.collapse') }}">{{ ui_icon('panel-left-close', 20) }}<span>{{ ui_text('admin.nav.collapse') }}</span></button>
             {{ nav.link(section, 'project_support', '/admin/project-support', 'heart-handshake', ui_text('admin.project_support.title')) }}
             {{ nav.link(section, 'security', '/admin/account/security', 'shield-check', ui_text('admin.mfa.nav')) }}

@@ -3,7 +3,7 @@ name: PHP 8.6 compatibility QA
 # Test the released runtime without changing main or its current release candidate.
 on:
   push:
-    branches: [main, 'qa/php-8.6', release/4.0.24, release/4.0.25]
+    branches: [main, 'qa/php-8.6', release/4.0.24, release/4.0.25, release/4.0.26]
   workflow_dispatch:
 
 concurrency:

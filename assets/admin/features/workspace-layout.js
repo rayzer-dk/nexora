@@ -23,6 +23,16 @@ const ordered = (items, keys, id) => {
   const rank = new Map((Array.isArray(keys) ? keys : []).map((key, index) => [key, index]));
   return items.slice().sort((a,b) => (rank.get(id(a)) ?? Infinity) - (rank.get(id(b)) ?? Infinity));
 };
+const animateMove = (nodes, mutate) => {
+  const root=document.documentElement;
+  if(root.dataset.motion!=='full'||root.dataset.motionBudget==='low'||matchMedia('(prefers-reduced-motion: reduce)').matches){mutate();return;}
+  const old=nodes.map(node=>[node,node.getBoundingClientRect()]);
+  mutate();
+  old.forEach(([node,rect])=>{
+    const next=node.getBoundingClientRect(),x=rect.left-next.left,y=rect.top-next.top;
+    if((x||y)&&typeof node.animate==='function')node.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'none'}],{duration:160,easing:'ease-out'});
+  });
+};
 const paintToggle = (b, editing, icon) => {
   b.replaceChildren(icon(editing ? 'check' : 'pencil', 16));
   b.title = editing ? labels().workspaceSave : labels().workspaceEdit;
@@ -88,12 +98,12 @@ export function configureNavOrder(nav, groups, icon) {
     const next = groups.slice();
     const from = next.indexOf(g), to = next.indexOf(other);
     if (from < 0 || to < 0 || from === to) return;
-    next.splice(from,1); next.splice(to,0,g); apply(next); g.label.focus({preventScroll:true});
+    next.splice(from,1); next.splice(to,0,g); animateMove(groups.map(group=>group.label),()=>apply(next)); g.label.focus({preventScroll:true});
   };
   toggle.addEventListener('click', () => {
     if (!editing) { setEditing(true); return; }
     if (write('navigation', groups.map(id))) setEditing(false);
-    else toggle.title = labels().workspaceStorageError;
+    else { toggle.title = labels().workspaceStorageError; toggle.setAttribute('aria-label',toggle.title); }
   });
   groups.forEach(g => {
     g.label.addEventListener('click', e => { if (editing) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -131,7 +141,7 @@ export function initColumnLayouts(icon) {
     let before = null;
     let editing = false;
     const cleanWidth = value => Number.isFinite(value) ? Math.min(1200,Math.max(52,Math.round(value))) : null;
-    const measure = () => headers.forEach((h,i) => { widths[i] ??= cleanWidth(h.getBoundingClientRect().width) || 100; });
+    const measure = (force=false) => headers.forEach((h,i) => { const width=h.getBoundingClientRect().width; if(width>0&&(force||widths[i]===undefined))widths[i]=cleanWidth(width); widths[i]??=100; });
     measure();
     original.forEach(i => { const width = cleanWidth(saved?.widths?.[i]); if (width !== null) widths[i]=width; });
     const group = document.createElement('colgroup');
@@ -171,7 +181,7 @@ export function initColumnLayouts(icon) {
       controls.forEach(c=>c.hidden=!value);
     };
     const start = () => {
-      measure();
+      measure(!group.isConnected);
       before={order:order.slice(),widths:{...widths},fixed:group.isConnected};
       applyWidths(); setEditing(true);
     };
@@ -184,7 +194,7 @@ export function initColumnLayouts(icon) {
     const shift = (id,other) => {
       if (!order.includes(other) || id===other) return;
       const next=order.slice(), to=next.indexOf(other);
-      next.splice(next.indexOf(id),1); next.splice(to,0,id); applyOrder(next);
+      next.splice(next.indexOf(id),1); next.splice(to,0,id); animateMove(headers,()=>applyOrder(next));
     };
     headers.forEach((h,id) => {
       const tools=document.createElement('span'); tools.className='mc-column-tools'; tools.hidden=true;
@@ -212,7 +222,7 @@ export function initColumnLayouts(icon) {
     toggle.addEventListener('click',()=>{
       if(!editing){start();return;}
       if(write(key,{order,widths}))setEditing(false);
-      else toggle.title=labels().workspaceStorageError;
+      else { toggle.title=labels().workspaceStorageError;toggle.setAttribute('aria-label',toggle.title); }
     });
     reset.addEventListener('click',()=>{applyOrder(original);removeWidths();original.forEach(i=>{widths[i]=cleanWidth(headers[i].getBoundingClientRect().width)||100;});applyWidths();});
     const escape=e=>{if(editing&&e.key==='Escape'){e.stopPropagation();cancel();}};

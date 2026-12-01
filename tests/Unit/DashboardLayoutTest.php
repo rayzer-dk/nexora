@@ -24,6 +24,14 @@ final class DashboardLayoutTest extends TestCase
         self::assertSame(['kpis'], $layout['hidden']);
     }
 
+    public function testWidgetWidthsAreAllowlistedAndBackwardCompatible(): void
+    {
+        self::assertSame([], DashboardLayout::normalize([], [])['widths']);
+        self::assertSame(['orders' => 'half', 'kpis' => 'full'], DashboardLayout::normalize([], [], [
+            'orders' => 'half', 'kpis' => 'full', 'unknown' => 'half', 'health' => 'arbitrary', 'main' => [],
+        ])['widths']);
+    }
+
     public function testGarbageInputFallsBackToTheDefaults(): void
     {
         self::assertSame(DashboardLayout::WIDGETS, DashboardLayout::normalize('x', null)['order']);

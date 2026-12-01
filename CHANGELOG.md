@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.26 (development candidate)
+
+- Personal navigation and table column layout editing with explicit apply/cancel, keyboard and pointer support.
+- Authenticated storefront-to-admin editing shortcut with store scope, MFA and no-store response.
+- Quick search personal-data permission checks and request cancellation.
+- Dashboard presets and per-administrator widget widths, with bounded reorder animations.
+- Separate size budgets and regression contracts. Publication is deferred until the development stage is complete.
+
 ## Unreleased
 
 ## 4.0.25 — release candidate

@@ -165,14 +165,21 @@
     <button type="submit" name="reset" value="1" class="admin-button" data-confirm="{{ ui_text('admin.dashboard.layout_reset_confirm') }}">{{ ui_icon('rotate-ccw', 16) }}{{ ui_text('admin.dashboard.layout_reset') }}</button>
     <button type="button" class="admin-button" data-dash-layout-cancel>{{ ui_icon('x', 16) }}{{ ui_text('admin.dashboard.layout_cancel') }}</button>
   </div>
+  <div class="mc-dashboard-presets" role="group" aria-label="{{ ui_text('admin.workspace.presets') }}">
+    <button type="button" class="admin-button is-sm" data-dash-preset="overview">{{ ui_icon('layout-dashboard',16) }}{{ ui_text('admin.workspace.overview') }}</button>
+    <button type="button" class="admin-button is-sm" data-dash-preset="orders">{{ ui_icon('receipt',16) }}{{ ui_text('admin.workspace.orders') }}</button>
+    <button type="button" class="admin-button is-sm" data-dash-preset="analytics">{{ ui_icon('chart-column',16) }}{{ ui_text('admin.workspace.analytics') }}</button>
+    <button type="button" class="admin-button is-sm" data-dash-preset="system">{{ ui_icon('shield-check',16) }}{{ ui_text('admin.workspace.system') }}</button>
+  </div>
   <span data-dash-inputs></span>
 </form>
-<div class="dash-widgets" data-dash-widgets>
-{% for key in dash_layout.order %}{% set widget_body = attribute(widgets, key) %}{% if widget_body|striptags|trim is not empty or '<svg' in widget_body or '<img' in widget_body %}{% set off = key in dash_layout.hidden %}<div class="dash-widget{{ off ? ' is-off' : '' }}" data-dash-widget="{{ key }}" data-dash-off="{{ off ? '1' : '0' }}">
+<div class="dash-widgets" data-dash-widgets data-dash-custom="{{ dash_layout.widths|default([])|length ? '1' : '0' }}">
+{% for key in dash_layout.order %}{% set widget_body = attribute(widgets, key) %}{% if widget_body|striptags|trim is not empty or '<svg' in widget_body or '<img' in widget_body %}{% set off = key in dash_layout.hidden %}<div class="dash-widget{{ off ? ' is-off' : '' }}" data-dash-widget="{{ key }}" data-dash-width="{{ dash_layout.widths[key]|default('auto') }}" data-dash-off="{{ off ? '1' : '0' }}">
   <div class="dash-widget__bar" data-dash-bar hidden>
     <span class="dash-widget__handle" data-dash-handle draggable="true" title="{{ ui_text('admin.dashboard.layout_drag') }}">{{ ui_icon('grip-vertical', 16) }}</span>
     <strong>{{ widget_names[key] }}</strong>
     <span class="dash-widget__tools">
+      <button type="button" class="admin-icon-button" data-dash-width-toggle aria-pressed="{{ dash_layout.widths[key]|default('auto') == 'half' ? 'true' : 'false' }}" aria-label="{{ ui_text('admin.workspace.half_width') }}" title="{{ ui_text('admin.workspace.half_width') }}">{{ ui_icon('columns-2',16) }}</button>
       <button type="button" class="admin-icon-button" data-dash-move="-1" aria-label="{{ ui_text('admin.dashboard.layout_up') }}" title="{{ ui_text('admin.dashboard.layout_up') }}">{{ ui_icon('chevron-up', 16) }}</button>
       <button type="button" class="admin-icon-button" data-dash-move="1" aria-label="{{ ui_text('admin.dashboard.layout_down') }}" title="{{ ui_text('admin.dashboard.layout_down') }}">{{ ui_icon('chevron-down', 16) }}</button>
       <button type="button" class="admin-icon-button" data-dash-toggle aria-pressed="{{ off ? 'false' : 'true' }}" aria-label="{{ ui_text('admin.dashboard.layout_toggle') }}" title="{{ ui_text('admin.dashboard.layout_toggle') }}"><span data-dash-eye-on{{ off ? ' hidden' : '' }}>{{ ui_icon('eye', 16) }}</span><span data-dash-eye-off{{ off ? '' : ' hidden' }}>{{ ui_icon('eye-off', 16) }}</span></button>

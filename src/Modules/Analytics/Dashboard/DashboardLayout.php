@@ -22,9 +22,10 @@ final class DashboardLayout
      *
      * @param mixed $order
      * @param mixed $hidden
-     * @return array{order:list<string>,hidden:list<string>}
+     * @param mixed $widths
+     * @return array{order:list<string>,hidden:list<string>,widths:array<string,string>}
      */
-    public static function normalize(mixed $order, mixed $hidden): array
+    public static function normalize(mixed $order, mixed $hidden, mixed $widths = []): array
     {
         $known = array_flip(self::WIDGETS);
         $result = [];
@@ -45,10 +46,17 @@ final class DashboardLayout
             }
         }
 
-        return ['order' => $result, 'hidden' => $off];
+        $sizes = [];
+        foreach (is_array($widths) ? $widths : [] as $key => $width) {
+            if (is_string($key) && isset($known[$key]) && in_array($width, ['half', 'full'], true)) {
+                $sizes[$key] = $width;
+            }
+        }
+
+        return ['order' => $result, 'hidden' => $off, 'widths' => $sizes];
     }
 
-    /** @return array{order:list<string>,hidden:list<string>} */
+    /** @return array{order:list<string>,hidden:list<string>,widths:array<string,string>} */
     public function load(int $adminId, int $storeId): array
     {
         try {
@@ -59,12 +67,12 @@ final class DashboardLayout
         $data = is_string($json) ? json_decode($json, true) : null;
         $data = is_array($data) ? $data : [];
 
-        return self::normalize($data['order'] ?? [], $data['hidden'] ?? []);
+        return self::normalize($data['order'] ?? [], $data['hidden'] ?? [], $data['widths'] ?? []);
     }
 
-    public function save(int $adminId, int $storeId, mixed $order, mixed $hidden): void
+    public function save(int $adminId, int $storeId, mixed $order, mixed $hidden, mixed $widths = []): void
     {
-        $layout = self::normalize($order, $hidden);
+        $layout = self::normalize($order, $hidden, $widths);
         $this->db->executeStatement(
             'INSERT INTO mc_admin_dashboard_layout (admin_id,store_id,layout_json,updated_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE layout_json=VALUES(layout_json),updated_at=VALUES(updated_at)',
             [$adminId, $storeId, json_encode($layout, JSON_THROW_ON_ERROR), gmdate('Y-m-d H:i:s.u')],

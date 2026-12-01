@@ -1849,20 +1849,24 @@ function initCommandPalette() {
     remote.forEach((item, index) => results.appendChild(row(item, index)));
     if (!matches.length && !remote.length) { const empty = document.createElement('p'); empty.textContent = t('js_nothing_found'); results.replaceChildren(empty); }
   };
-  // Data search (products, orders, customers): asked after a short pause, stale answers are dropped.
+  // Invalidate immediately on input, including a cleared query; abort work already in flight.
+  let pendingSearch = null;
+  const stopSearch=()=>{window.clearTimeout(timer);sequence++;pendingSearch?.abort();pendingSearch=null;remote=[];};
   const searchData = (query) => {
-    window.clearTimeout(timer);
-    const value = query.trim();
-    if (value.length < 2) { if (remote.length) { remote = []; render(query); } return; }
-    timer = window.setTimeout(async () => {
-      const mine = ++sequence;
+    stopSearch(); render(query);
+    const value=query.trim();
+    if(value.length<2)return;
+    const mine=sequence;
+    timer=window.setTimeout(async()=>{
+      const controller=new AbortController();pendingSearch=controller;
       try {
-        const response = await fetch(`/admin/api/quick-search?q=${encodeURIComponent(value)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
-        if (!response.ok || mine !== sequence) return;
-        remote = (await response.json()).results ?? [];
-        render(input.value);
-      } catch (_) { /* the section list keeps working without the data search */ }
-    }, 220);
+        const response=await fetch('/admin/api/quick-search?q='+encodeURIComponent(value),{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin',cache:'no-store',signal:controller.signal});
+        if(!response.ok||mine!==sequence)return;
+        const payload=await response.json();
+        if(mine!==sequence)return;
+        remote=payload.results??[];render(input.value);
+      } catch(_) { /* navigation stays available */ } finally { if(pendingSearch===controller)pendingSearch=null; }
+    },220);
   };
   const open = () => {
     remote = [];
@@ -1874,12 +1878,13 @@ function initCommandPalette() {
     window.setTimeout(() => input.focus(), 30);
   };
   const close = () => {
+    stopSearch();
     palette.classList.remove('is-open');
     palette.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('has-admin-modal');
     window.setTimeout(() => { palette.hidden = true; input.value = ''; }, 180);
   };
-  input.addEventListener('input', () => { render(input.value); searchData(input.value); });
+  input.addEventListener('input', () => searchData(input.value));
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') { const first = q('a', results); if (first) { event.preventDefault(); window.location.assign(first.href); } }
   });
@@ -3004,7 +3009,7 @@ function initDashboardLayout() {
   const open = q('[data-dash-edit]');
   if (!root || !form || !open) return;
   const widgets = () => qa(':scope > [data-dash-widget]', root);
-  const snapshot = () => widgets().map((node) => ({ node, off: node.dataset.dashOff === '1' }));
+  const snapshot = () => widgets().map((node) => ({ node, off: node.dataset.dashOff === '1', width: node.dataset.dashWidth || 'auto' }));
   let before = [];
   let dragged = null;
 
@@ -3017,6 +3022,8 @@ function initDashboardLayout() {
     const no = q('[data-dash-eye-off]', node);
     if (on) on.hidden = off;
     if (no) no.hidden = !off;
+    q('[data-dash-width-toggle]',node)?.setAttribute('aria-pressed',String(node.dataset.dashWidth==='half'));
+    root.dataset.dashCustom=widgets().some(widget=>widget.dataset.dashWidth==='half'||widget.dataset.dashWidth==='full')?'1':'0';
   };
   const setEditing = (editing) => {
     root.classList.toggle('is-editing', editing);
@@ -3025,22 +3032,23 @@ function initDashboardLayout() {
     qa('[data-dash-bar]', root).forEach((bar) => { bar.hidden = !editing; });
     if (editing) {
       before = snapshot();
-      form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      form.scrollIntoView({ block: 'nearest', behavior: document.documentElement.dataset.motion==='full' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
     }
   };
   const cancel = () => {
-    before.forEach(({ node, off }) => { node.dataset.dashOff = off ? '1' : '0'; paint(node); root.append(node); });
+    before.forEach(({ node, off, width }) => { node.dataset.dashOff = off ? '1' : '0'; node.dataset.dashWidth=width; paint(node); root.append(node); });
     setEditing(false);
   };
 
-  open.addEventListener('click', () => setEditing(!root.classList.contains('is-editing')));
+  open.addEventListener('click', () => root.classList.contains('is-editing') ? cancel() : setEditing(true));
   q('[data-dash-layout-cancel]', form)?.addEventListener('click', cancel);
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && root.classList.contains('is-editing') && !q('.admin-modal:not([hidden])')) cancel(); });
 
   root.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const node = target?.closest('[data-dash-widget]');
-    if (!target || !node) return;
+    if (!target || !node || !root.classList.contains('is-editing')) return;
+    if (target.closest('[data-dash-width-toggle]')) { node.dataset.dashWidth=node.dataset.dashWidth==='half'?'auto':'half';paint(node);return; }
     const move = target.closest('[data-dash-move]');
     if (move) {
       const list = widgets();
@@ -3048,7 +3056,9 @@ function initDashboardLayout() {
       const step = Number(move.dataset.dashMove);
       const other = list[index + step];
       if (!other) return;
+      const top=node.getBoundingClientRect().top;
       if (step < 0) root.insertBefore(node, other); else other.after(node);
+      if(document.documentElement.dataset.motion==='full' && document.documentElement.dataset.motionBudget!=='low')playMotion(node,[{transform:'translateY('+(top-node.getBoundingClientRect().top)+'px)'},{transform:'none'}],{duration:180});
       node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
@@ -3058,6 +3068,26 @@ function initDashboardLayout() {
     }
   });
 
+  // Presets only rearrange the existing widgets. They never add access or fetch additional merchant data.
+  const presets={
+    overview:{order:['health','setup','quick','kpis','main','flow','attention','tops','orders'],half:[],hidden:[]},
+    orders:{order:['orders','attention','quick','health','kpis','flow','main','tops','setup'],half:['quick','health'],hidden:[]},
+    analytics:{order:['kpis','main','flow','tops','orders','attention','quick','health','setup'],half:['flow','tops'],hidden:[]},
+    system:{order:['health','setup','attention','quick','orders','kpis','main','flow','tops'],half:['setup','quick'],hidden:[]},
+  };
+  form.addEventListener('click',event=>{
+    const preset=event.target instanceof Element?event.target.closest('[data-dash-preset]'):null;
+    if(!preset||!root.classList.contains('is-editing'))return;
+    const profile=presets[preset.dataset.dashPreset];
+    if(!profile)return;
+    const byKey=new Map(widgets().map(node=>[node.dataset.dashWidget,node]));
+    profile.order.forEach(key=>{
+      const node=byKey.get(key);if(!node)return;
+      node.dataset.dashWidth=profile.half.includes(key)?'half':'auto';
+      node.dataset.dashOff=profile.hidden.includes(key)?'1':'0';
+      paint(node);root.append(node);
+    });
+  });
   root.addEventListener('dragstart', (event) => {
     const handle = event.target instanceof Element ? event.target.closest('[data-dash-handle]') : null;
     const node = handle?.closest('[data-dash-widget]');
@@ -3095,6 +3125,7 @@ function initDashboardLayout() {
       order.name = 'order[]';
       order.value = key;
       holder.append(order);
+      const width=document.createElement('input'); width.type='hidden';width.name='widths['+key+']';width.value=node.dataset.dashWidth||'auto';holder.append(width);
       if (node.dataset.dashOff === '1') {
         const hidden = document.createElement('input');
         hidden.type = 'hidden';

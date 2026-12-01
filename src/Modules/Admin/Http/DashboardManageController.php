@@ -86,7 +86,7 @@ final class DashboardManageController extends AbstractController
             if ($request->request->getBoolean('reset')) {
                 $this->layouts->reset($user->id, $context->storeId);
             } else {
-                $this->layouts->save($user->id, $context->storeId, $request->request->all('order'), $request->request->all('hidden'));
+                $this->layouts->save($user->id, $context->storeId, $request->request->all('order'), $request->request->all('hidden'), $request->request->all('widths'));
             }
             $this->addFlash('success', CanonicalUiText::get('admin.dashboard.layout_saved'));
         }

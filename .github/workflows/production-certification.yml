@@ -2,7 +2,7 @@ name: Production certification gate
 
 on:
   push:
-    branches: [main, release/4.0.24, release/4.0.25]
+    branches: [main, release/4.0.24, release/4.0.25, release/4.0.26]
   workflow_dispatch:
 
 permissions:
