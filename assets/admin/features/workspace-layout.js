@@ -18,13 +18,19 @@ const read = name => scope() ? profile()[name] ?? null : null;
 const write = async (name,value) => {
   if(!scope())return false;
   try{
-    const response=await fetch('/admin/account/workspace'+location.search,{
+    const context=new URLSearchParams(location.search);
+    const target=new URL('/admin/account/workspace',location.origin);
+    for(const key of ['store_id','market_id','locale','currency']){
+      if(context.has(key))target.searchParams.set(key,context.get(key));
+    }
+    const response=await fetch(target,{
       method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-Token':document.body.dataset.workspaceCsrf||''},
       body:JSON.stringify({name,value}),signal:AbortSignal.timeout(10000)
     });
     if(!response.ok||!(await response.json()).saved)return false;
-    profile()[name]=value;return true;
+    if(value===null)delete profile()[name];else profile()[name]=value;
+    return true;
   }catch(_){return false;}
 };
 const labels = () => document.body.dataset;
@@ -165,6 +171,7 @@ export function initColumnLayouts(icon) {
     let before = null;
     let editing = false;
     let saving = false;
+    let resetPending = false;
     const cleanWidth = value => Number.isFinite(value) ? Math.min(1200,Math.max(52,Math.round(value))) : null;
     const measure = (force=false) => headers.forEach((h,i) => { const width=h.getBoundingClientRect().width; if(width>0&&(force||widths[i]===undefined))widths[i]=cleanWidth(width); widths[i]??=100; });
     measure();
@@ -207,6 +214,7 @@ export function initColumnLayouts(icon) {
     };
     const start = () => {
       measure(!group.isConnected);
+      resetPending=false;
       before={order:order.slice(),widths:{...widths},fixed:group.isConnected};
       applyWidths(); setEditing(true);
     };
@@ -219,6 +227,7 @@ export function initColumnLayouts(icon) {
     const shift = (id,other) => {
       if (!order.includes(other) || id===other) return;
       const next=order.slice(), to=next.indexOf(other);
+      resetPending=false;
       next.splice(next.indexOf(id),1); next.splice(to,0,id); animateMove(headers,()=>applyOrder(next));
     };
     headers.forEach((h,id) => {
@@ -235,25 +244,25 @@ export function initColumnLayouts(icon) {
       });
       size.addEventListener('pointermove',e=>{
         if(drag?.id!==e.pointerId)return;
-        widths[id]=cleanWidth(drag.width+e.clientX-drag.x);applyWidths();
+        resetPending=false;widths[id]=cleanWidth(drag.width+e.clientX-drag.x);applyWidths();
       });
       const stop=()=>{drag=null;};
       size.addEventListener('pointerup',stop);size.addEventListener('pointercancel',stop);size.addEventListener('lostpointercapture',stop);
       size.addEventListener('keydown',e=>{
         if(!editing||saving||!['ArrowLeft','ArrowRight'].includes(e.key))return;
-        e.preventDefault();e.stopPropagation();widths[id]=cleanWidth(widths[id]+(e.key==='ArrowRight'?12:-12));applyWidths();
+        e.preventDefault();e.stopPropagation();resetPending=false;widths[id]=cleanWidth(widths[id]+(e.key==='ArrowRight'?12:-12));applyWidths();
       });
     });
     toggle.addEventListener('click',async()=>{
       if(saving)return;
       if(!editing){start();return;}
       saving=true;toggle.disabled=true;reset.disabled=true;toggle.setAttribute('aria-busy','true');
-      const saved=await write(key,{order:order.slice(),widths:original.map(id=>widths[id])});
+      const saved=await write(key,resetPending?null:{order:order.slice(),widths:original.map(id=>widths[id])});
       saving=false;toggle.disabled=false;reset.disabled=false;toggle.removeAttribute('aria-busy');
-      if(saved)setEditing(false);
+      if(saved){if(resetPending)removeWidths();setEditing(false);}
       else {toggle.title=labels().workspaceStorageError;toggle.setAttribute('aria-label',toggle.title);}
     });
-    reset.addEventListener('click',()=>{applyOrder(original);removeWidths();original.forEach(i=>{widths[i]=cleanWidth(headers[i].getBoundingClientRect().width)||100;});applyWidths();});
+    reset.addEventListener('click',()=>{applyOrder(original);removeWidths();original.forEach(i=>{widths[i]=cleanWidth(headers[i].getBoundingClientRect().width)||100;});applyWidths();resetPending=true;});
     const escape=e=>{if(editing&&!saving&&e.key==='Escape'){e.stopPropagation();cancel();}};
     toolbar.addEventListener('keydown',escape);table.addEventListener('keydown',escape);
   });

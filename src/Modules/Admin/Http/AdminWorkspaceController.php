@@ -28,10 +28,15 @@ final class AdminWorkspaceController extends AbstractController
         }
         $data = json_decode($raw, true, 8);
         if (!is_array($data) || !is_string($data['name'] ?? null)
-            || AdminWorkspacePreferences::normalize($data['name'], $data['value'] ?? null) === null) {
+            || !array_key_exists('value', $data) || !AdminWorkspacePreferences::validName($data['name'])
+            || ($data['value'] !== null && AdminWorkspacePreferences::normalize($data['name'], $data['value']) === null)) {
             return new JsonResponse(['saved' => false], 422, $headers);
         }
-        $saved = $preferences->save($user->id, $data['name'], $data['value']);
+        try {
+            $saved = $preferences->save($user->id, $data['name'], $data['value']);
+        } catch (\Throwable) {
+            $saved = false;
+        }
         return new JsonResponse(['saved' => $saved], $saved ? 200 : 503, $headers);
     }
 }

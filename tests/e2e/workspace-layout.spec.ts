@@ -1,13 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { loginAdmin } from './helpers';
 
-test('workspace preferences: edit, move and resize columns, apply and reload', async ({ page }, testInfo) => {
+test('workspace preferences: edit, move and resize columns, apply and reload', async ({ page, browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-desktop', 'Workspace pointer and keyboard contract.');
-  test.setTimeout(60_000);
+  test.skip(!process.env.E2E_ADMIN_EMAIL || !process.env.E2E_ADMIN_PASSWORD, 'Admin credentials are required.');
+  test.setTimeout(90_000);
   await loginAdmin(page);
   await page.goto('/admin/catalog/products');
   const nav = page.locator('.admin-nav');
   const groups = nav.locator('.admin-nav__label[data-group]');
+  await expect(page.locator('[data-workspace-layout-key]').first()).toBeVisible();
+  const originalPreferences = JSON.parse((await page.locator('body').getAttribute('data-workspace-preferences')) || '{}');
+  const tableKey = (await page.locator('[data-workspace-layout-key]').first().getAttribute('data-workspace-layout-key'))!;
+  try {
   const original = await groups.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).dataset.group));
   expect(original.length).toBeGreaterThan(1);
   const editNav = page.locator('[data-workspace-nav-edit]');
@@ -21,7 +26,7 @@ test('workspace preferences: edit, move and resize columns, apply and reload', a
   await page.reload();
   await expect.poll(() => groups.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).dataset.group))).toEqual(reordered);
 
-  const table = page.locator('table.admin-table').first();
+  const table = page.locator('[data-workspace-layout-key]').first();
   const header = table.locator('thead th');
   const before = await header.allTextContents();
   expect(before.length).toBeGreaterThan(2);
@@ -41,6 +46,26 @@ test('workspace preferences: edit, move and resize columns, apply and reload', a
   await page.reload();
   await expect.poll(() => header.allTextContents()).toEqual(after);
   await expect.poll(() => col.evaluate(el => parseInt((el as HTMLElement).style.width,10))).toBe(sizeAfter);
+  // A fresh device has no browser-local layout but reads the same authenticated profile.
+  const second=await browser.newContext({baseURL:testInfo.project.use.baseURL});
+  try {
+    const other=await second.newPage();
+    await loginAdmin(other);
+    await other.goto('/admin/catalog/products');
+    await expect.poll(()=>other.locator('.admin-nav__label[data-group]').evaluateAll(nodes=>nodes.map(n=>(n as HTMLElement).dataset.group))).toEqual(reordered);
+    await expect.poll(()=>other.locator('[data-workspace-layout-key]').first().locator('thead th').allTextContents()).toEqual(after);
+  } finally {await second.close();}
+  } finally {
+    await page.goto('/admin/catalog/products');
+    const token=await page.locator('body').getAttribute('data-workspace-csrf');
+    for(const name of ['navigation',tableKey]){
+      const response=await page.request.post('/admin/account/workspace',{
+        headers:{'X-Requested-With':'XMLHttpRequest','X-CSRF-Token':token!},
+        data:{name,value:originalPreferences[name]??null}
+      });
+      expect(response.ok()).toBeTruthy();
+    }
+  }
 });
 
 test('storefront shortcut returns authenticated, permission-scoped edit targets', async ({ page, browser }, testInfo) => {
@@ -55,6 +80,17 @@ test('storefront shortcut returns authenticated, permission-scoped edit targets'
     expect([302,303,401,403]).toContain(denied.status());
   } finally {await guest.close();}
   await loginAdmin(page);
+  await page.goto('/admin');
+  const token=await page.locator('body').getAttribute('data-workspace-csrf');
+  const invalid=await page.request.post('/admin/account/workspace',{
+    headers:{'X-Requested-With':'XMLHttpRequest','X-CSRF-Token':token!},
+    data:{name:'table.0123456789abcdef',value:{order:[0,0],widths:[80,80]}}
+  });
+  expect(invalid.status()).toBe(422);
+  const missingCsrf=await page.request.post('/admin/account/workspace',{
+    headers:{'X-Requested-With':'XMLHttpRequest'},data:{name:'navigation',value:[]}
+  });
+  expect(missingCsrf.status()).toBe(403);
   await page.goto('/');
   const shortcut=page.locator('[data-admin-shortcut]');
   await expect(shortcut).toBeVisible();

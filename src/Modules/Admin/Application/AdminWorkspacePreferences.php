@@ -72,10 +72,16 @@ final readonly class AdminWorkspacePreferences
         return ['order' => $order, 'widths' => $sizes];
     }
 
+    public static function validName(string $name): bool
+    {
+        return $name === 'navigation' || preg_match('/^table\.[0-9a-f]{16}$/D', $name) === 1;
+    }
+
+    /** Null explicitly resets one preference; invalid non-null values are never stored. */
     public function save(int $adminId, string $name, mixed $value): bool
     {
-        $normalized = self::normalize($name, $value);
-        if ($normalized === null) {
+        $normalized = $value === null ? null : self::normalize($name, $value);
+        if (!self::validName($name) || ($value !== null && $normalized === null)) {
             return false;
         }
         $key = $this->key($adminId);
@@ -86,7 +92,9 @@ final readonly class AdminWorkspacePreferences
             );
             $data = $this->decode($db->fetchOne('SELECT setting_value FROM mc_system_setting WHERE setting_key=? FOR UPDATE', [$key]));
             unset($data[$name]);
-            $data[$name] = $normalized;
+            if ($normalized !== null) {
+                $data[$name] = $normalized;
+            }
             // Keep the navigation separately from the bounded, least-recently-saved table layouts.
             $navigation = $data['navigation'] ?? null;
             unset($data['navigation']);
