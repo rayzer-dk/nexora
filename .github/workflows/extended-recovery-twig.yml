@@ -1,0 +1,83 @@
+name: Extended recovery and Twig forward QA
+on:
+  push:
+    branches: [qa/extended-4.0.26]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    name: Recovery roundtrip / PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: nexora_recovery_fixture
+          MYSQL_USER: nexora
+          MYSQL_PASSWORD: fixture
+          MYSQL_ROOT_PASSWORD: fixture-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pfixture-root --silent"
+          --health-interval=10s --health-timeout=5s --health-retries=20
+    env:
+      NEXORA_RECOVERY_FIXTURE: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ctype,curl,dom,fileinfo,gd,iconv,intl,mbstring,openssl,pdo_mysql,simplexml,sodium,zip
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer check-platform-reqs
+      - run: composer audit --locked
+      - run: php tests/recovery-standalone-smoke.php
+      - run: php tests/recovery-roundtrip-smoke.php
+      - run: php bin/failure-injection-check.php
+      - run: php bin/install-upgrade-safety-check.php
+      - run: php bin/runtime-failure-injection-check.php
+      - run: php bin/multistore-isolation-check.php
+      - run: php bin/scheduler-queue-contract-check.php
+  twig:
+    name: Twig ${{ matrix.twig }} / PHP 8.6
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        twig: [locked, beta]
+    env:
+      APP_ENV: test
+      APP_DEBUG: '0'
+      APP_SECRET: twig-preview-isolated-fixture-0123456789
+      DATABASE_URL: mysql://nexora:fixture@127.0.0.1:3306/nexora_twig?charset=utf8mb4
+      DATABASE_SERVER_VERSION: '8.4.0'
+      MAILER_DSN: null://null
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: ctype,curl,dom,fileinfo,gd,iconv,intl,mbstring,openssl,pdo_mysql,simplexml,sodium,zip
+          coverage: none
+          tools: composer:v2
+      - if: matrix.twig == 'locked'
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - if: matrix.twig == 'beta'
+        name: Resolve Twig 4 beta in disposable checkout only
+        run: composer require twig/twig:4.0.0-beta1 --with-all-dependencies --no-interaction --prefer-dist --no-progress
+      - run: composer show twig/twig
+      - run: composer check-platform-reqs
+      - run: php bin/console lint:container
+      - run: php bin/console lint:twig themes/default/templates --no-interaction
+      - run: php bin/twig-syntax-check.php themes/default/templates
+      - run: vendor/bin/phpunit --configuration phpunit.xml.dist
