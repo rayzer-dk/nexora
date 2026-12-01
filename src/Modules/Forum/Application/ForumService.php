@@ -32,16 +32,33 @@ final readonly class ForumService
              ORDER BY b.sort_order,b.id",
             [$storeId],
         );
+        if ($rows === []) {
+            return [];
+        }
+
+        // One store-scoped batch instead of a separate query for every board.
+        $latest = $this->connection->fetchAllAssociative(
+            "SELECT b.id AS board_id,t.id,t.title,t.slug,COALESCE(t.last_post_at,t.published_at,t.created_at) AS active_at,
+                    (SELECT COALESCE(NULLIF(fp.nickname,''),p.author_name) FROM mc_forum_post p
+                     LEFT JOIN mc_forum_profile fp ON fp.customer_id=p.customer_id AND fp.store_id=b.store_id
+                     WHERE p.topic_id=t.id AND p.status='published' ORDER BY p.id DESC LIMIT 1) AS last_author
+             FROM mc_forum_board b
+             JOIN mc_forum_topic t ON t.id=(
+                 SELECT candidate.id FROM mc_forum_topic candidate
+                 WHERE candidate.board_id=b.id AND candidate.status='published'
+                 ORDER BY COALESCE(candidate.last_post_at,candidate.published_at,candidate.created_at) DESC,candidate.id DESC LIMIT 1
+             )
+             WHERE b.store_id=? AND b.status='active'",
+            [$storeId],
+        );
+        $byBoard = [];
+        foreach ($latest as $topic) {
+            $boardId = (int) $topic['board_id'];
+            unset($topic['board_id']);
+            $byBoard[$boardId] = $topic;
+        }
         foreach ($rows as &$row) {
-            $last = $this->connection->fetchAssociative(
-                "SELECT t.id,t.title,t.slug,COALESCE(t.last_post_at,t.published_at,t.created_at) AS active_at,
-                        (SELECT COALESCE(NULLIF(fp.nickname,''),p.author_name) FROM mc_forum_post p LEFT JOIN mc_forum_profile fp ON fp.customer_id=p.customer_id AND fp.store_id=?
-                         WHERE p.topic_id=t.id AND p.status='published' ORDER BY p.id DESC LIMIT 1) AS last_author
-                 FROM mc_forum_topic t WHERE t.board_id=? AND t.status='published'
-                 ORDER BY COALESCE(t.last_post_at,t.published_at,t.created_at) DESC,t.id DESC LIMIT 1",
-                [$storeId, (int) $row['id']],
-            );
-            $row['last_topic'] = is_array($last) ? $last : null;
+            $row['last_topic'] = $byBoard[(int) $row['id']] ?? null;
         }
         unset($row);
 

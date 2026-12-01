@@ -47,3 +47,18 @@ Homepage product blocks now use the existing context-sensitive catalog cache and
 Large-catalog audit runs full SQL reindex as an independent measured CLI step before HTTP traffic, preserving elapsed time and peak RSS. The scale profiles no longer execute pseudo-cron on storefront requests. This matches the documented independent scheduler deployment, not a relaxation of HTTP timeouts. The cart skeleton test uses a real fetch response gated in browser code rather than engine-dependent route interception.
 
 Observed in the 500k run: translation batch scans examined 1,502,490,990 rows and variant scans 1,501,500,000 rows. Batch document reads now use existing product-leading indexes, and the expensive paginated candidate/count queries explicitly retain indexed join order. Catalog cache TTL begins after computation, not before it. Synthetic products now use the actual default store locale, active default market and its currency, and the HTTP audit checks the returned product and search content, not just status. ANALYZE TABLE is run after fixture import in CI; this is not a substitute for testing organic production data.
+
+
+## Release 26: database-first profiling
+
+The core schema already uses BIGINT UNSIGNED clustered keys and BINARY(16) public UUIDv7 IDs; PublicIdFactory generates UUIDv7. Doctrine DBAL reads associative arrays, not ORM entities. Typed attribute rows are a bounded EAV-like model, with indexed numeric/boolean/hash values. Keep dynamic merchant attributes normalized until a representative benchmark proves a JSON projection helps; generated columns are appropriate for fixed, measured fields, not every user-defined attribute. Preserve MySQL/MariaDB portability.
+
+Database runtime QA now verifies InnoDB plus the existing utf8mb4_unicode_ci contract and compact ID types on the hot core tables. Forum board listing batches latest-topic lookups in two queries regardless of board count (one when empty). Correlated SQL still needs EXPLAIN on populated forums; the reduced round trips alone are not a measured latency claim.
+
+Run the k6 read-only workload against a disposable or explicitly authorized staging shop with a populated database:
+`BASE_URL=https://staging.example SEARCH_TERM=scaleitem FORUM_ENABLED=1 PRODUCT_PATH=/known-product VUS=50 DURATION=2m k6 run qa/load/k6-storefront.js`
+It enforces HTTP 200 and per-route p95/p99 thresholds; use the actual canonical routes and enable forum only where installed. It measures guest cart reads, not add-to-cart/checkout mutations.
+
+Capture a baseline before modifying indexes: use a bounded slow-query capture in staging (long_query_time=0.1, log_queries_not_using_indexes only during a controlled sample), record the previous settings and restore them after the run. Restrict slow-log access because SQL may contain customer data; analyze locally with pt-query-digest and retain sanitized aggregates only. Do not change global logging automatically on shared hosting. Compare EXPLAIN, query count, p95/p99, CPU, peak RSS, rows examined and write overhead on identical datasets. SPX/Blackfire are optional staging profilers, never required for ordinary hosting.
+
+Existing durable outbox and leased workers are not replaced wholesale by Messenger; assess each task's retry, idempotency, locking and cron budget before migration. Redis/Valkey are optional existing profiles. Test FrankenPHP/RoadRunner separately for per-request state reset and store/customer isolation. No worker mode, Rust sidecar or order partitioning is enabled by this change.
