@@ -1872,10 +1872,8 @@ function initCommandPalette() {
       } catch(_) { /* navigation stays available */ } finally { if(pendingSearch===controller)pendingSearch=null; }
     },220);
   };
-  let closeTimer = 0;
   let focusBefore = null;
   const open = () => {
-    window.clearTimeout(closeTimer);
     stopSearch();
     focusBefore = document.activeElement;
     input.value = '';
@@ -1891,7 +1889,6 @@ function initCommandPalette() {
     palette.classList.remove('is-open');
     palette.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('has-admin-modal');
-    window.clearTimeout(closeTimer);
     palette.hidden = true;
     input.value = '';
     focusBefore?.focus({preventScroll:true});

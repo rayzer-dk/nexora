@@ -69,7 +69,14 @@ final readonly class AdminWorkspacePreferences
             }
             $sizes[] = $width;
         }
-        return ['order' => $order, 'widths' => $sizes];
+        $result = ['order' => $order, 'widths' => $sizes];
+        if (array_key_exists('pinFirst', $value)) {
+            if (!is_bool($value['pinFirst'])) {
+                return null;
+            }
+            $result['pinFirst'] = $value['pinFirst'];
+        }
+        return $result;
     }
 
     public static function validName(string $name): bool

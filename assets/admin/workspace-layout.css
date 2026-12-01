@@ -21,3 +21,15 @@
 
 .dash-widget__handle { touch-action: none; cursor: grab; }
 .dash-widget__handle:active { cursor: grabbing; }
+
+/* Only flat rows: full-width empty states remain unpinned. On narrow screens retain horizontal access. */
+@media (min-width: 768px) {
+  .admin-table.mc-pin-first thead th:first-child:not(.is-actions),
+  .admin-table.mc-pin-first tbody tr > :first-child:not([colspan]):not(.is-actions) {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    box-shadow: 1px 0 var(--mc-color-border);
+  }
+  .admin-table.mc-pin-first thead th:first-child:not(.is-actions) { z-index: var(--mc-z-sticky); }
+}

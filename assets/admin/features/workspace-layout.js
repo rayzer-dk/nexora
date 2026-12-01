@@ -174,6 +174,8 @@ export function initColumnLayouts(icon) {
     let editing = false;
     let saving = false;
     let resetPending = false;
+    let pinFirst = saved?.pinFirst === true;
+    const paintPin = () => table.classList.toggle('mc-pin-first',pinFirst);
     const cleanWidth = value => Number.isFinite(value) ? Math.min(1200,Math.max(52,Math.round(value))) : null;
     const measure = (force=false) => headers.forEach((h,i) => { const width=h.getBoundingClientRect().width; if(width>0&&(force||widths[i]===undefined))widths[i]=cleanWidth(width); widths[i]??=100; });
     measure();
@@ -200,6 +202,7 @@ export function initColumnLayouts(icon) {
       if (group.isConnected) applyWidths();
     };
     if (saved && Array.isArray(saved.order)) { applyOrder(order); if (saved.widths) applyWidths(); }
+    paintPin();
     const toolbar=document.createElement('div');
     toolbar.className='mc-layout-toolbar';
     const toggle=button(icon,'pencil',labels().workspaceEdit);
@@ -207,22 +210,29 @@ export function initColumnLayouts(icon) {
     toggle.setAttribute('aria-pressed','false');
     const reset=button(icon,'rotate-ccw',labels().workspaceReset);
     reset.hidden=true;
-    toolbar.append(reset,toggle); wrap.before(toolbar);
+    const pin=button(icon,'pin',labels().workspacePin);
+    pin.dataset.workspacePinFirst='';
+    pin.hidden=true;
+    const updatePin=()=>{pin.setAttribute('aria-pressed',String(pinFirst));paintPin();};
+    updatePin();
+    toolbar.append(pin,reset,toggle); wrap.before(toolbar);
+    pin.addEventListener('click',()=>{if(editing&&!saving){pinFirst=!pinFirst;resetPending=false;updatePin();}});
     const controls=[];
     const setEditing = value => {
       editing=value; table.classList.toggle('mc-layout-editing',value);
-      paintToggle(toggle,value,icon); reset.hidden=!value;
+      paintToggle(toggle,value,icon); reset.hidden=!value; pin.hidden=!value;
       controls.forEach(c=>c.hidden=!value);
     };
     const start = () => {
       measure(!group.isConnected);
       resetPending=false;
-      before={order:order.slice(),widths:{...widths},fixed:group.isConnected};
+      before={order:order.slice(),widths:{...widths},fixed:group.isConnected,pinFirst};
       applyWidths(); setEditing(true);
     };
     const cancel = () => {
       if (!before) return;
       Object.assign(widths,before.widths); applyOrder(before.order);
+      pinFirst=before.pinFirst;updatePin();
       if (before.fixed) applyWidths(); else removeWidths();
       setEditing(false); toggle.focus();
     };
@@ -258,13 +268,13 @@ export function initColumnLayouts(icon) {
     toggle.addEventListener('click',async()=>{
       if(saving)return;
       if(!editing){start();return;}
-      saving=true;toggle.disabled=true;reset.disabled=true;toggle.setAttribute('aria-busy','true');
-      const saved=await write(key,resetPending?null:{order:order.slice(),widths:original.map(id=>widths[id])});
-      saving=false;toggle.disabled=false;reset.disabled=false;toggle.removeAttribute('aria-busy');
+      saving=true;toggle.disabled=true;reset.disabled=true;pin.disabled=true;toggle.setAttribute('aria-busy','true');
+      const saved=await write(key,resetPending?null:{order:order.slice(),widths:original.map(id=>widths[id]),pinFirst});
+      saving=false;toggle.disabled=false;reset.disabled=false;pin.disabled=false;toggle.removeAttribute('aria-busy');
       if(saved){if(resetPending)removeWidths();setEditing(false);}
       else {toggle.title=labels().workspaceStorageError;toggle.setAttribute('aria-label',toggle.title);}
     });
-    reset.addEventListener('click',()=>{applyOrder(original);removeWidths();original.forEach(i=>{widths[i]=cleanWidth(headers[i].getBoundingClientRect().width)||100;});applyWidths();resetPending=true;});
+    reset.addEventListener('click',()=>{pinFirst=false;updatePin();applyOrder(original);removeWidths();original.forEach(i=>{widths[i]=cleanWidth(headers[i].getBoundingClientRect().width)||100;});applyWidths();resetPending=true;});
     const escape=e=>{if(editing&&!saving&&e.key==='Escape'){e.stopPropagation();cancel();}};
     toolbar.addEventListener('keydown',escape);table.addEventListener('keydown',escape);
   });

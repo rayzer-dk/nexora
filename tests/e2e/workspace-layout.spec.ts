@@ -33,6 +33,10 @@ test('workspace preferences: edit, move and resize columns, apply and reload', a
   const toggle = page.locator('[data-workspace-columns-edit]').first();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed','true');
+  const pin = page.locator('[data-workspace-pin-first]').first();
+  if (await pin.getAttribute('aria-pressed') !== 'true') await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed','true');
+  await expect(table).toHaveClass(/mc-pin-first/);
   await header.nth(1).locator('.mc-column-move').press('ArrowRight');
   const after = before.slice(); [after[1],after[2]]=[after[2],after[1]];
   await expect.poll(() => header.allTextContents()).toEqual(after);
@@ -44,6 +48,7 @@ test('workspace preferences: edit, move and resize columns, apply and reload', a
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed','false');
   await page.reload();
+  await expect(table).toHaveClass(/mc-pin-first/);
   await expect.poll(() => header.allTextContents()).toEqual(after);
   await expect.poll(() => col.evaluate(el => parseInt((el as HTMLElement).style.width,10))).toBe(sizeAfter);
   // A fresh device has no browser-local layout but reads the same authenticated profile.

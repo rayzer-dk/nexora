@@ -23,6 +23,9 @@ final class AdminWorkspacePreferencesTest extends TestCase
     {
         $valid = ['order' => [2, 0, 1], 'widths' => [52, 180, 1200]];
         self::assertSame($valid, AdminWorkspacePreferences::normalize(self::TABLE, $valid));
+        self::assertSame($valid + ['pinFirst' => true], AdminWorkspacePreferences::normalize(self::TABLE, $valid + ['pinFirst' => true]));
+        self::assertSame($valid + ['pinFirst' => false], AdminWorkspacePreferences::normalize(self::TABLE, $valid + ['pinFirst' => false]));
+        self::assertNull(AdminWorkspacePreferences::normalize(self::TABLE, $valid + ['pinFirst' => 'true']));
         foreach ([
             ['order' => [0, 0], 'widths' => [100, 100]],
             ['order' => [0, 2], 'widths' => [100, 100]],
