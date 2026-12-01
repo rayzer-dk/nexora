@@ -34,6 +34,72 @@ foreach ($queries as $name => $sql) {
     sort($samples);
     $report['queries'][$name] = ['p95_ms' => $samples[18], 'plan' => json_decode((string) $plan, true, 512, JSON_THROW_ON_ERROR)];
 }
+// Compare the exact unfiltered catalog count against a price/variant-driven alternative.
+// Both retain store, market, locale, visibility, primary variant and live price eligibility.
+$locale = $pdo->quote((string) $scope['locale']);
+$currency = $pdo->quote((string) $pdo->query("SELECT default_currency FROM mc_market WHERE id=$market")->fetchColumn());
+$visibility = "p.status='published' AND sp.status='active' AND mp.status='active'
+    AND (sp.published_at IS NULL OR sp.published_at<=UTC_TIMESTAMP(6))
+    AND (mp.published_at IS NULL OR mp.published_at<=UTC_TIMESTAMP(6))
+    AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p.id AND pxh.hidden=1)";
+$price = "px.store_id=$store AND (px.market_id=$market OR px.market_id IS NULL) AND px.currency=$currency
+    AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1
+    AND (px.max_quantity IS NULL OR px.max_quantity>=1)
+    AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6))
+    AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6))";
+$membership = "JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=$store
+    JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=$market
+    JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=$store AND pt.locale=$locale";
+$countVariants = [
+    'product_exists' => "SELECT COUNT(*) FROM mc_product p $membership
+        WHERE EXISTS (SELECT 1 FROM mc_product_variant v JOIN mc_price px FORCE INDEX (idx_price_context) ON px.variant_id=v.id AND $price
+            WHERE v.product_id=p.id AND v.status='active' AND v.sort_order=0) AND $visibility",
+    'price_join_distinct' => "SELECT COUNT(DISTINCT p.id) FROM mc_price px
+        JOIN mc_product_variant v ON v.id=px.variant_id AND v.status='active' AND v.sort_order=0
+        JOIN mc_product p ON p.id=v.product_id $membership WHERE $price AND $visibility",
+];
+$report['exact_count_comparison'] = [];
+foreach ($countVariants as $name => $sql) {
+    $plan = $pdo->query('EXPLAIN FORMAT=JSON ' . $sql)->fetchColumn();
+    $samples = [];
+    $count = null;
+    for ($i = 0; $i < 3; ++$i) {
+        $start = hrtime(true);
+        $count = (int) $pdo->query($sql)->fetchColumn();
+        $samples[] = (hrtime(true) - $start) / 1e6;
+    }
+    sort($samples);
+    $report['exact_count_comparison'][$name] = ['count' => $count, 'median_ms' => $samples[1], 'samples_ms' => $samples, 'plan' => json_decode((string) $plan, true, 512, JSON_THROW_ON_ERROR)];
+}
+$report['exact_count_matches'] = $report['exact_count_comparison']['product_exists']['count'] === $report['exact_count_comparison']['price_join_distinct']['count'];
+
+// Report overlapping leading index columns for review only; unique/FK constraints and optimizer use
+// must be checked before any drop. Never change schema from a diagnostic script.
+$indexes = $pdo->query("SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,SUB_PART,COLLATION
+    FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,3)='mc_'
+    ORDER BY TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX")->fetchAll(PDO::FETCH_ASSOC);
+$report['index_inventory'] = $indexes;
+$byTable = [];
+foreach ($indexes as $row) {
+    $byTable[$row['TABLE_NAME']][$row['INDEX_NAME']][] = $row;
+}
+$overlaps = [];
+foreach ($byTable as $table => $tableIndexes) {
+    foreach ($tableIndexes as $name => $parts) {
+        if ((int) $parts[0]['NON_UNIQUE'] !== 1) { continue; }
+        $signature = static fn (array $rows): array => array_map(static fn (array $r): array => [$r['COLUMN_NAME'], $r['SUB_PART'], $r['COLLATION']], $rows);
+        $prefix = $signature($parts);
+        if (in_array(null, array_column($parts, 'COLUMN_NAME'), true)) { continue; }
+        foreach ($tableIndexes as $other => $otherParts) {
+            if ($other === $name || count($otherParts) < count($parts)) { continue; }
+            if ($prefix === array_slice($signature($otherParts), 0, count($parts))) {
+                $overlaps[] = ['table' => $table, 'index' => $name, 'covering_prefix' => $other];
+            }
+        }
+    }
+}
+$report['index_prefix_review'] = $overlaps;
+
 // Inventory every text collation and engine without changing existing data. MariaDB JSON aliases may use utf8mb4_bin deliberately.
 $report['schema_engines'] = $pdo->query("SELECT ENGINE,TABLE_COLLATION,COUNT(*) AS tables_count FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND LEFT(TABLE_NAME,3)='mc_' GROUP BY ENGINE,TABLE_COLLATION")->fetchAll(PDO::FETCH_ASSOC);
 $report['text_collations'] = $pdo->query("SELECT TABLE_NAME,COLUMN_NAME,CHARACTER_SET_NAME,COLLATION_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,3)='mc_' AND COLLATION_NAME IS NOT NULL AND COLLATION_NAME<>'utf8mb4_unicode_ci' ORDER BY TABLE_NAME,COLUMN_NAME")->fetchAll(PDO::FETCH_ASSOC);

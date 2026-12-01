@@ -111,37 +111,59 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
              ORDER BY sc.sort_order ASC,c.sort_order ASC,c.id ASC LIMIT {$candidateLimit}",
             [$context->storeId, $context->marketId, $context->storeId, $context->locale, $context->storeId, $context->storeId, $context->storeId, $context->locale, $context->storeId, $context->storeId],
         );
+        // Name/newest ordering does not depend on product data. Preserve the existing
+        // sort and candidate window, but only enrich the rows that can reach the template.
+        if ($order === 'name') {
+            usort($rows, static fn (array $a, array $b): int => strcasecmp((string) $a['name'], (string) $b['name']));
+        } elseif ($order === 'newest') {
+            usort($rows, static fn (array $a, array $b): int => (int) $b['id'] <=> (int) $a['id']);
+        }
+        if ($order !== 'popular') {
+            $rows = array_slice($rows, 0, $limit);
+        }
         $tiles = [];
         foreach ($rows as $row) {
-            $ids = $this->scopeSql((int) $row['id'], $context->storeId);
+            $scope = $this->tree->scope((int) $row['id'], $context->storeId);
+            sort($scope, SORT_NUMERIC);
+            $ids = implode(',', array_map('intval', $scope));
             if (($row['image_key'] ?? null) === null || $row['image_key'] === '') {
                 $row['image_key'] = $this->connection->fetchOne(
                     "SELECT ma.storage_key FROM mc_product_category pcx
                      JOIN mc_product px ON px.id=pcx.product_id AND px.status='published'
+                     JOIN mc_store_product spx ON spx.product_id=px.id AND spx.store_id=? AND spx.status='active'
+                     JOIN mc_market_product mpx ON mpx.product_id=px.id AND mpx.market_id=? AND mpx.status='active'
                      JOIN mc_product_media pm ON pm.product_id=px.id AND pm.role IN ('primary','gallery')
                      JOIN mc_media_asset ma ON ma.id=pm.media_asset_id
                      WHERE pcx.category_id IN ({$ids})
+                       AND (spx.published_at IS NULL OR spx.published_at<=UTC_TIMESTAMP(6))
+                       AND (mpx.published_at IS NULL OR mpx.published_at<=UTC_TIMESTAMP(6))
+                       AND NOT EXISTS (SELECT 1 FROM mc_product_extra x WHERE x.product_id=px.id AND x.hidden=1)
                      ORDER BY (pm.role='primary') DESC,pm.sort_order ASC,px.id ASC LIMIT 1",
+                    [$context->storeId, $context->marketId],
                 ) ?: null;
             }
             $tile = $this->categoryRow($row);
             $tile['icon'] = (string) ($row['icon'] ?? '');
-            $tile['product_count'] = (int) $this->connection->fetchOne(
-                "SELECT COUNT(DISTINCT pc.product_id) FROM mc_product_category pc
+            // The product/category and store/market membership keys are unique. A single
+            // category cannot duplicate a product; a branch still needs DISTINCT.
+            $countExpression = count($scope) === 1 ? 'COUNT(*)' : 'COUNT(DISTINCT pc.product_id)';
+            $countSql = "SELECT {$countExpression} FROM mc_product_category pc
                  JOIN mc_product p ON p.id=pc.product_id AND p.status='published'
                  JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active'
                  JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=? AND mp.status='active'
-                 WHERE pc.category_id IN ({$ids}) AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p.id AND pxh.hidden=1)",
-                [$context->storeId, $context->marketId],
-            );
+                 WHERE pc.category_id IN ({$ids})
+                   AND (sp.published_at IS NULL OR sp.published_at<=UTC_TIMESTAMP(6))
+                   AND (mp.published_at IS NULL OR mp.published_at<=UTC_TIMESTAMP(6))
+                   AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p.id AND pxh.hidden=1)";
+            $countParams = [$context->storeId, $context->marketId];
+            $load = fn (): int => (int) $this->connection->fetchOne($countSql, $countParams);
+            $tile['product_count'] = $this->queryMemo !== null
+                ? $this->queryMemo->remember($countSql, $countParams, $load)
+                : $load();
             $tiles[] = $tile;
         }
-        if ($order === 'name') {
-            usort($tiles, static fn (array $a, array $b): int => strcasecmp((string) $a['name'], (string) $b['name']));
-        } elseif ($order === 'popular') {
+        if ($order === 'popular') {
             usort($tiles, static fn (array $a, array $b): int => $b['product_count'] <=> $a['product_count']);
-        } elseif ($order === 'newest') {
-            usort($tiles, static fn (array $a, array $b): int => $b['id'] <=> $a['id']);
         }
 
         return array_slice($tiles, 0, $limit);
