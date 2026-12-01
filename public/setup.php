@@ -192,9 +192,6 @@ if ($cli['passed']) {
 $symlink = symlinkProbe($projectDir . '/var');
 $addCheck('Symlink', $symlink['message'], $symlink['passed'], false);
 
-$outbound = outboundHttpsProbe('https://github.com');
-$addCheck(it('installer.outbound_https'), $outbound['message'], $outbound['passed'], false);
-
 $runtimeReady = !in_array(false, array_map(static fn (array $check): bool => !$check['required'] || $check['passed'], $checks), true);
 
 $errors = [];
@@ -880,32 +877,6 @@ function symlinkProbe(string $path): array
         @unlink($source);
         return ['passed' => false, 'message' => it('installer.symlink_probe_failed')];
     }
-}
-
-/** @return array{passed:bool,message:string} */
-function outboundHttpsProbe(string $url): array
-{
-    if (!extension_loaded('curl')) {
-        return ['passed' => false, 'message' => it('installer.curl_required_for_probe')];
-    }
-    $ch = curl_init($url);
-    if ($ch === false) {
-        return ['passed' => false, 'message' => it('installer.outbound_failed')];
-    }
-    curl_setopt_array($ch, [
-        CURLOPT_NOBODY => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 3,
-        CURLOPT_TIMEOUT => 5,
-        CURLOPT_USERAGENT => 'Nexora-Installer/1.0',
-    ]);
-    $result = curl_exec($ch);
-    $http = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    $error = curl_error($ch);
-    curl_close($ch);
-    $ok = $result !== false && $http >= 200 && $http < 500;
-    return ['passed' => $ok, 'message' => $ok ? 'HTTPS ' . $http . ' · github.com' : ($error !== '' ? $error : 'HTTP ' . $http)];
 }
 
 function probeDatabasePrivileges(PDO $pdo): void

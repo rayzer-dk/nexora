@@ -45,4 +45,9 @@ if (preg_match('/\binstaller\.[a-z_]+\b/', $html) === 1) {
     exit(1);
 }
 
+if (stripos($html, 'github.com') !== false || function_exists('outboundHttpsProbe')) {
+    fwrite(STDERR, "Installer must not probe GitHub availability.\n");
+    exit(1);
+}
+
 echo "Installer rendered completely for {$locale}.\n";
