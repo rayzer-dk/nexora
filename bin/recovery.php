@@ -4,6 +4,8 @@
 declare(strict_types=1);
 
 $projectDir = dirname(__DIR__);
+require $projectDir . '/src/Core/Platform/PlatformVersion.php';
+require $projectDir . '/src/Core/I18n/CanonicalUiText.php';
 require $projectDir . '/src/Core/Recovery/NativeDatabaseConnectionFactory.php';
 require $projectDir . '/src/Core/Recovery/RecoveryArchiveRestorer.php';
 
@@ -16,6 +18,7 @@ function usage(): void
 Nexora Commerce emergency recovery
 
 Usage:
+  php bin/recovery.php --version
   php bin/recovery.php --list
   php bin/recovery.php --inspect SNAPSHOT_KEY
   php bin/recovery.php --restore SNAPSHOT_KEY --yes
@@ -44,6 +47,12 @@ if ($args === [] || in_array('--help', $args, true) || in_array('-h', $args, tru
 }
 
 try {
+    if (in_array('--version', $args, true)) {
+        $manifest = json_decode((string) @file_get_contents($projectDir . '/release-manifest.json'), true);
+        $composerVersion = ($manifest['version'] ?? null) === \Commerce\Core\Platform\PlatformVersion::VERSION ? ($manifest['build']['composer'] ?? 'unknown') : 'unknown';
+        fwrite(STDOUT, 'Nexora Commerce ' . \Commerce\Core\Platform\PlatformVersion::VERSION . ' | PHP ' . PHP_VERSION . ' | Composer build: ' . $composerVersion . PHP_EOL);
+        exit(0);
+    }
     if (in_array('--list', $args, true)) {
         $directory = $projectDir . '/var/recovery/snapshots';
         if (!is_dir($directory)) {
@@ -75,6 +84,8 @@ try {
         $manifest = $info['manifest'];
         fwrite(STDOUT, 'Snapshot: ' . ($manifest['snapshot_key'] ?? $key) . PHP_EOL);
         fwrite(STDOUT, 'Platform: ' . ($manifest['platform_version'] ?? 'unknown') . PHP_EOL);
+        fwrite(STDOUT, 'Snapshot PHP: ' . ($manifest['php_version'] ?? 'unknown') . PHP_EOL);
+        fwrite(STDOUT, 'Snapshot schema: ' . ($manifest['database_schema'] ?? 'unknown') . PHP_EOL);
         fwrite(STDOUT, 'Created: ' . ($manifest['created_at'] ?? 'unknown') . PHP_EOL);
         fwrite(STDOUT, 'Reason: ' . ($manifest['reason'] ?? 'unknown') . PHP_EOL);
         fwrite(STDOUT, 'SHA-256: ' . ($info['sha256'] ?? 'unknown') . PHP_EOL);

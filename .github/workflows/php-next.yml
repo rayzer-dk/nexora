@@ -1,6 +1,6 @@
 # Forward-compatibility watch: runs the unit suite on the newest PHP branches.
 # It never blocks a release (continue-on-error); a red run means "look before PHP ships".
-# The `nightly` entry tracks PHP master and becomes PHP 8.6 as soon as that branch is open.
+# The `nightly` entry tracks PHP master; stable 8.6 is covered by the mandatory PHP 8.6 workflow.
 name: PHP next
 on:
   schedule:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.5', 'nightly']
+        php: ['8.6', 'nightly']
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2

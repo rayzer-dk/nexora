@@ -11,7 +11,8 @@
         <tr><th scope="row">{{ ui_text('admin.system.info.channel') }}</th><td>{{ inventory.platform.channel }}</td></tr>
         <tr><th scope="row">{{ ui_text('admin.system.info.extension_api') }}</th><td>{{ inventory.platform.extension_api }}</td></tr>
         <tr><th scope="row">PHP</th><td>{{ inventory.runtime.php }} · {{ inventory.runtime.sapi }}</td></tr>
-        <tr><th scope="row">{{ ui_text('admin.system.info.php_range') }}</th><td>{{ inventory.platform.php_range }}</td></tr>
+        <tr><th scope="row">{{ ui_text('admin.system.info.php_range') }}</th><td>{{ inventory.platform.php_range }}{% if inventory.platform.php_validation_targets is not empty %} · {{ inventory.platform.php_validation_targets|join(' / ') }}{% endif %}</td></tr>
+        <tr><th scope="row">Composer</th><td>{{ inventory.build.composer ?? ui_text('admin.system.info.missing') }}</td></tr>
         <tr><th scope="row">{{ ui_text('admin.system.info.database') }}</th><td>{{ inventory.database.version }}</td></tr>
         <tr><th scope="row">{{ ui_text('admin.system.info.driver') }}</th><td>{{ inventory.database.driver }}</td></tr>
     </tbody></table></div>

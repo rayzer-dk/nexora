@@ -130,7 +130,7 @@ return [
     'installer.configuration_check_failed_trace' => 'Configuration check failed at stage “%stage%”. Diagnostic code: %trace%.',
     'installer.php_tmp_system_unavailable_fallback' => 'The PHP temporary directory “%current%” is not writable; a fallback directory “%fallback%” is available. Configure upload_tmp_dir or sys_temp_dir.',
     'installer.php_tmp_unavailable' => 'The PHP temporary directory “%current%” is not writable. Configure upload_tmp_dir or sys_temp_dir.',
-    'installer.cli_version_mismatch' => 'Hosting PHP CLI is %cli% (%binary%); web PHP is %web%. Cron and console commands need PHP CLI 8.4 or 8.5. Browser installation is not blocked by this warning.',
+    'installer.cli_version_mismatch' => 'Hosting PHP CLI is %cli% (%binary%); web PHP is %web%. Cron and console commands need PHP CLI 8.4, 8.5 or 8.6. Browser installation is not blocked by this warning.',
     'installer.console_cli_mismatch' => 'The console is unavailable: PHP CLI has a different version than the web server.',
     'installer.install_success_message' => 'Nexora Commerce has been installed. Sign in to the admin panel.',
     'installer.install_success_demo' => 'Demo data has been installed. You can remove it with commerce:demo:remove.',

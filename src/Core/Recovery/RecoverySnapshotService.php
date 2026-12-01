@@ -132,6 +132,8 @@ final class RecoverySnapshotService
                     'snapshot_key' => $key,
                     'public_id' => $uuid->toRfc4122(),
                     'platform_version' => PlatformVersion::VERSION,
+                    'php_version' => PHP_VERSION,
+                    'database_schema' => PlatformVersion::DATABASE_SCHEMA,
                     'created_at' => gmdate('c'),
                     'reason' => $reason,
                     'profile' => $profile,

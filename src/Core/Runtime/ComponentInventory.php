@@ -23,6 +23,10 @@ final class ComponentInventory
         $package = $this->readJson($this->projectDir . '/package.json');
         $composerLock = $this->readJson($this->projectDir . '/composer.lock');
         $packageLock = $this->readJson($this->projectDir . '/package-lock.json');
+        $release = $this->readJson($this->projectDir . '/resources/platform/release.json');
+        $manifest = $this->readJson($this->projectDir . '/release-manifest.json');
+        $build = ($manifest['version'] ?? null) === PlatformVersion::VERSION && is_array($manifest['build'] ?? null)
+            ? $manifest['build'] : [];
 
         $extensions = [];
         $requiredExtensions = array_map(static fn (string $name): string => substr($name, 4), array_filter(array_keys($composer['require'] ?? []), static fn (string $name): bool => str_starts_with($name, 'ext-')));
@@ -119,11 +123,14 @@ final class ComponentInventory
                 'channel' => PlatformVersion::CHANNEL,
                 'extension_api' => PlatformVersion::EXTENSION_API,
                 'php_range' => sprintf('>=%s <%s', PlatformVersion::MIN_PHP, PlatformVersion::MAX_PHP_EXCLUSIVE),
+                'php_validation_targets' => $release['php']['validation_targets'] ?? [],
+                'database_schema' => PlatformVersion::DATABASE_SCHEMA,
             ],
             'runtime' => [
                 'php' => PHP_VERSION,
                 'sapi' => PHP_SAPI,
             ],
+            'build' => $build,
             'database' => $database,
             'php_extensions' => $extensions,
             'composer' => $composerRows,

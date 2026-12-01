@@ -38,8 +38,13 @@ rsync -a ./ "$OUT_DIR/" \
 # The shipped vendor/ uses an authoritative class map (no filesystem lookups at runtime), so the map MUST be
 # rebuilt from the files that are actually in this package; a map copied from an older build silently lacks
 # every class added since ("Expected to find class ... but it was not found" during installation).
-composer --version 2>/dev/null | grep -qE 'Composer (version )?2\.' || { echo 'ERROR: Composer 2 is required to build the package (Composer 1 drops vendor/composer/InstalledVersions.php).' >&2; exit 37; }
-(cd "$OUT_DIR" && COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scripts --no-interaction) >/dev/null
+composer_path="${COMPOSER_BIN:-composer}"
+composer_cmd=("$composer_path")
+if [[ "$composer_path" == *.phar ]]; then composer_cmd=(php "$composer_path"); fi
+composer_output="$("${composer_cmd[@]}" --version --no-ansi 2>/dev/null)"
+composer_version="$(printf '%s\n' "$composer_output" | sed -nE 's/^Composer (version )?(2\.[0-9]+\.[0-9]+[^ ]*).*/\2/p' | head -n 1)"
+[ -n "$composer_version" ] || { echo 'ERROR: Composer 2 is required to build the package.' >&2; exit 37; }
+(cd "$OUT_DIR" && COMPOSER_ALLOW_SUPERUSER=1 "${composer_cmd[@]}" dump-autoload --no-dev --optimize --classmap-authoritative --no-scripts --no-interaction) >/dev/null
 
 mkdir -p "$OUT_DIR/var/cache" "$OUT_DIR/var/log" "$OUT_DIR/var/install" "$OUT_DIR/var/extensions" "$OUT_DIR/var/feeds" "$OUT_DIR/var/recovery" "$OUT_DIR/var/sessions" "$OUT_DIR/public/media"
 for d in cache log install extensions feeds recovery sessions; do : > "$OUT_DIR/var/$d/.gitkeep"; done
@@ -60,7 +65,7 @@ rm -f "$OUT_DIR/.env" "$OUT_DIR/.env.local"
 [ -z "$(find "$OUT_DIR/var" -type f ! -name .gitkeep -print -quit)" ] || { echo 'ERROR: runtime data leaked into var/.' >&2; exit 36; }
 [ ! -e "$OUT_DIR/.env" ] || { echo 'ERROR: .env leaked into production stage.' >&2; exit 33; }
 [ ! -e "$OUT_DIR/.env.local" ] || { echo 'ERROR: .env.local leaked into production stage.' >&2; exit 34; }
-php tools/create-release-manifest.php "$OUT_DIR"
+php tools/create-release-manifest.php "$OUT_DIR" "$composer_version"
 php tools/verify-packaged-release.php "$OUT_DIR"
 (
   cd "$OUT_DIR"

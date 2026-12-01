@@ -28,6 +28,11 @@ if (($manifest['channel'] ?? '') !== ($release['channel'] ?? '')) $errors[] = 'r
 if (!in_array(($release['channel'] ?? ''), ['production', 'release-candidate'], true)) $errors[] = 'release.json channel is not a supported release channel.';
 if (($manifest['version'] ?? '') !== ($release['version'] ?? '')) $errors[] = 'release-manifest version differs from release.json.';
 if (($package['version'] ?? '') !== ($release['version'] ?? '')) $errors[] = 'package.json version differs from release.json.';
+if (($manifest['php_validation_targets'] ?? []) !== ($release['php']['validation_targets'] ?? [])) $errors[] = 'PHP validation targets differ.';
+if (preg_match('/^2\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/D', (string) ($manifest['build']['composer'] ?? '')) !== 1) $errors[] = 'Actual Composer build version is missing.';
+foreach (['composer.lock' => 'composer_lock_sha256', 'package-lock.json' => 'package_lock_sha256'] as $file => $key) {
+    if (is_file($dir . '/' . $file) && ($manifest['build'][$key] ?? null) !== hash_file('sha256', $dir . '/' . $file)) $errors[] = $file . ' hash differs from release manifest.';
+}
 if (($manifest['contains_vendor'] ?? false) !== true) $errors[] = 'release-manifest does not certify vendor runtime.';
 if (($manifest['contains_compiled_assets'] ?? false) !== true) $errors[] = 'release-manifest does not certify compiled assets.';
 if (!is_file($dir . '/composer.lock')) $errors[] = 'composer.lock is missing.';

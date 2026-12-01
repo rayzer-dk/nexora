@@ -20,6 +20,11 @@ if ($schema === '') {
 $phpMin = (string) ($release['php']['min'] ?? '8.4.0');
 $phpMax = (string) ($release['php']['max_exclusive'] ?? '9.0.0');
 
+$composerVersion = trim((string) ($argv[2] ?? ''));
+if (preg_match('/^2\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/D', $composerVersion) !== 1) {
+    fwrite(STDERR, "An actual Composer 2 build version is required.\n");
+    exit(4);
+}
 $manifest = [
     'product' => 'Nexora Commerce',
     'version' => Commerce\Core\Platform\PlatformVersion::VERSION,
@@ -27,6 +32,13 @@ $manifest = [
     'built_at_utc' => gmdate('c'),
     'php' => '>=' . $phpMin . ' <' . $phpMax,
     'schema' => (int) $schema,
+    'php_validation_targets' => $release['php']['validation_targets'] ?? [],
+    'build' => [
+        'php' => PHP_VERSION,
+        'composer' => $composerVersion,
+        'composer_lock_sha256' => hash_file('sha256', $root . '/composer.lock'),
+        'package_lock_sha256' => hash_file('sha256', $root . '/package-lock.json'),
+    ],
     'contains_vendor' => is_file($root . '/vendor/autoload_runtime.php'),
     'contains_compiled_assets' => is_file($root . '/public/build/.vite/manifest.json'),
     'installer' => 'public/setup.php',

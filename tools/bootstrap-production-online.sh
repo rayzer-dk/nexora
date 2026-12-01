@@ -57,4 +57,8 @@ php bin/dependency-integrity-check.php
 php bin/release-check.php
 php bin/release-contract-check.php --production
 
-COMPOSER="$COMPOSER_BIN" bash tools/package-production.sh
+if [ "$COMPOSER_BIN" = "php $LOCAL_COMPOSER" ]; then
+  COMPOSER_BIN="$LOCAL_COMPOSER" bash tools/package-production.sh
+else
+  COMPOSER_BIN="$COMPOSER_BIN" bash tools/package-production.sh
+fi

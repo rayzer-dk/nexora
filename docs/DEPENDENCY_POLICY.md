@@ -1,6 +1,6 @@
 # Dependency policy
 
-The project requires PHP 8.4 or newer; PHP 8.4–8.5 are currently certified for production. Legacy PHP compatibility shims are not a design goal.
+The project requires PHP >=8.4 <9.0. Stable PHP 8.4, 8.5 and 8.6 are release validation targets; certification requires successful CI for the exact published revision. Legacy PHP compatibility shims are not a design goal.
 
 Dependencies are managed only through Composer/npm with lock files in production builds. Directly copied vendor libraries are not accepted. Stable maintained branches are preferred over beta/RC releases even when a prerelease has a higher version number.
 
@@ -10,7 +10,7 @@ A library may be removed when the platform can implement the same capability wit
 
 ## 0.8.0 baseline (2026-09-16)
 
-- PHP runtime: `>=8.4 <9.0`. Verified on 8.4 (full suite) and 8.5 (unit suite, lint); PHP 8.6 is allowed but not yet run for real because no 8.6 build exists.
+- PHP runtime: `>=8.4 <9.0`. At this historical baseline, PHP 8.4 and 8.5 were tested; PHP 8.6 is now tested in the mandatory stable-runtime workflow.
 - Symfony: 8.1 stable train.
 - Vue: 3.5.42.
 - Vite: 8.3.0.
@@ -35,9 +35,9 @@ The command verifies the Composer installer signature when Composer is not alrea
 
 `tools/package-production.sh` is deliberately network-independent and refuses to package a release unless real lock files, `vendor/autoload_runtime.php` and every required Vite manifest entry already exist.
 
-## PHP 8.6 readiness
+## PHP 8.6 and release gates
 
-`php tools/check-php86-readiness.php` statically scans `src/`, `bin/`, `tools/` and `public/` for constructs removed or deprecated in the PHP 8.6 line (0 findings as of 3.18.1). The upper bound is `<9.0`; when an 8.6 build is released, run the full unit and e2e suites on it and record the result here. The weekly `PHP next` workflow (`.github/workflows/php-next.yml`) already runs the unit suite on PHP 8.5 and on PHP nightly (future 8.6) without blocking releases.
+Stable PHP 8.6 is tested on MySQL 8.4, MariaDB 10.11 and MariaDB 11.4, with strict PHPUnit, installer and browser checks. Database runtime QA covers PHP 8.4 and 8.5 on the same three databases. PHP next remains a non-blocking forward compatibility watch. Sixteen mandatory workflows contain many separate jobs and checks. Maintenance workflows such as dependency updates and visual baseline generation are not separate publication requirements.
 
 ## 4.0.21 dependency baseline (2026-11-27)
 

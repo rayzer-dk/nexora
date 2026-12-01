@@ -7,6 +7,7 @@
   "php": {
     "min": "8.4.0",
     "max_exclusive": "9.0.0",
+    "validation_targets": ["8.4", "8.5", "8.6"],
     "certification_policy": "stable-only-after-platform-QA"
   },
   "backend": {

@@ -41,7 +41,7 @@ final class ManagedPlatformPaths
     {
         return [
             '.env', '.env.local', '.env.prod', '.env.prod.local', '.htaccess',
-            'composer.json', 'composer.lock', 'package.json', 'package-lock.json', 'yarn.lock',
+            'composer.json', 'composer.lock', 'package.json', 'package-lock.json', 'yarn.lock', 'release-manifest.json',
             'phpunit.xml.dist', 'vite.config.ts', 'tsconfig.json', 'public/index.php', 'public/setup.php', 'public/upgrade.php',
         ];
     }

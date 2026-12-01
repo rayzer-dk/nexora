@@ -345,7 +345,12 @@ foreach (listFiles($stage . '/var') as $file) {
 }
 
 step('release manifest and verification');
-run([$php, 'tools/create-release-manifest.php', $stage], $root);
+$composerProcess = proc_open(array_merge(composerCommand($options['composer'] ?? null), ['--version', '--no-ansi']), [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes, $root);
+if (!is_resource($composerProcess)) fail('cannot determine Composer version', 44);
+$composerOutput = (string) stream_get_contents($pipes[1]);
+fclose($pipes[1]);
+if (proc_close($composerProcess) !== 0 || preg_match('/^Composer (?:version )?(2\.\d+\.\d+[^\s]*)/m', $composerOutput, $match) !== 1) fail('Composer 2 version required', 44);
+run([$php, 'tools/create-release-manifest.php', $stage, $match[1]], $root);
 run([$php, 'tools/verify-packaged-release.php', $stage], $root);
 
 step('leak check');

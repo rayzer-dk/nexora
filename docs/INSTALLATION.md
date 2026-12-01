@@ -6,7 +6,7 @@
 
 Обов'язково:
 
-- PHP 8.4 або 8.5;
+- PHP 8.4, 8.5 або 8.6;
 - MySQL 8.4+ або MariaDB 10.11 LTS+ (рекомендовано 11.4 LTS);
 - InnoDB;
 - utf8mb4;
@@ -76,7 +76,7 @@
 
 Якщо після розпакування сайт або адмінка вже не відкриваються — це нормальний наслідок застарілих файлів; `upgrade.php` працює без фреймворку й виправляє це. Document Root має вказувати на `public/`; каталоги `.claude`, `.devcontainer`, `docs`, `bin` не повинні бути доступні з вебу.
 
-Інсталятор перед запуском міграцій додатково перевіряє фактичний Document Root `public/`, реальний запис/перейменування/видалення тимчасового файла, PHP temporary directory, PHP CLI 8.4/8.5 і синтаксис `bin/console`, `utf8mb4` collation, `foreign_key_checks`, а також реальними тестовими DDL/DML операціями права користувача БД на CREATE/ALTER/INDEX/REFERENCES/INSERT/SELECT/UPDATE/DELETE/DROP. HTTPS є обов’язковим для не-localhost production URL. OPcache, вихідний HTTPS, symlink, `upload_max_filesize >= 64M`, `post_max_size >= 64M`, `max_execution_time >= 120` і `max_input_vars >= 3000` перевіряються як production-рекомендації.
+Інсталятор перед запуском міграцій додатково перевіряє фактичний Document Root `public/`, реальний запис/перейменування/видалення тимчасового файла, PHP temporary directory, PHP CLI 8.4/8.5/8.6 і синтаксис `bin/console`, `utf8mb4` collation, `foreign_key_checks`, а також реальними тестовими DDL/DML операціями права користувача БД на CREATE/ALTER/INDEX/REFERENCES/INSERT/SELECT/UPDATE/DELETE/DROP. HTTPS є обов’язковим для не-localhost production URL. OPcache, вихідний HTTPS, symlink, `upload_max_filesize >= 64M`, `post_max_size >= 64M`, `max_execution_time >= 120` і `max_input_vars >= 3000` перевіряються як production-рекомендації.
 
 Інсталятор автоматично:
 

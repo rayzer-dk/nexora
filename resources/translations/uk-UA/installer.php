@@ -130,7 +130,7 @@ return [
     'installer.configuration_check_failed_trace' => 'Перевірка конфігурації не пройдена на етапі «%stage%». Код діагностики: %trace%.',
     'installer.php_tmp_system_unavailable_fallback' => 'Системний каталог тимчасових файлів PHP «%current%» недоступний для запису; доступний резервний каталог «%fallback%». Налаштуйте upload_tmp_dir або sys_temp_dir.',
     'installer.php_tmp_unavailable' => 'Каталог тимчасових файлів PHP «%current%» недоступний для запису. Налаштуйте upload_tmp_dir або sys_temp_dir.',
-    'installer.cli_version_mismatch' => 'На хостингу PHP CLI %cli% (%binary%), а веб-PHP %web%. Для cron і консольних команд потрібен PHP CLI 8.4 або 8.5. Встановлення через браузер це не блокує.',
+    'installer.cli_version_mismatch' => 'На хостингу PHP CLI %cli% (%binary%), а веб-PHP %web%. Для cron і консольних команд потрібен PHP CLI 8.4, 8.5 або 8.6. Встановлення через браузер це не блокує.',
     'installer.console_cli_mismatch' => 'Консоль недоступна: PHP CLI має іншу версію, ніж веб-сервер.',
     'installer.install_success_message' => 'Nexora Commerce успішно встановлено. Увійдіть до адміністративної панелі.',
     'installer.install_success_demo' => 'Демонстраційні дані встановлено. Їх можна видалити командою commerce:demo:remove.',

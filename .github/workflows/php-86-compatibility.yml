@@ -76,6 +76,7 @@ jobs:
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer check-platform-reqs
+      - run: php tests/recovery-standalone-smoke.php
       - run: composer audit --locked
       - run: composer lint:php
       - run: php bin/console lint:container
