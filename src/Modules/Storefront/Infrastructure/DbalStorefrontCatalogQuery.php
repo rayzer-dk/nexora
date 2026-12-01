@@ -540,7 +540,26 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
 
         $priceParams = [$context->storeId, $context->marketId, $context->storeId, $context->marketId, $context->currency];
 
-        $price = $this->connection->fetchAssociative(
+        // For a category, choose the winning price only for matching variants rather than
+        // materializing and ranking every price in the store. The global catalog retains its set-based window.
+        $price = $categoryId !== null
+            ? $this->connection->fetchAssociative(
+                "SELECT MIN(pr.amount_minor) min_price,MAX(pr.amount_minor) max_price
+                 FROM mc_product p
+                 JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active'
+                 JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=? AND mp.status='active'
+                 JOIN mc_product_variant v ON v.product_id=p.id AND v.status='active' AND v.sort_order=0
+                 JOIN mc_price pr ON pr.id=(SELECT px.id FROM mc_price px FORCE INDEX (idx_price_context)
+                    WHERE px.variant_id=v.id AND px.store_id=? AND (px.market_id=? OR px.market_id IS NULL) AND px.currency=?
+                      AND px.customer_group='default' AND px.price_list_id IS NULL AND px.min_quantity<=1
+                      AND (px.max_quantity IS NULL OR px.max_quantity>=1)
+                      AND (px.starts_at IS NULL OR px.starts_at<=UTC_TIMESTAMP(6))
+                      AND (px.ends_at IS NULL OR px.ends_at>UTC_TIMESTAMP(6))
+                    ORDER BY (px.market_id IS NOT NULL) DESC,px.priority ASC,px.id DESC LIMIT 1)
+                 WHERE p.status='published'{$categorySql} AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p.id AND pxh.hidden=1)",
+                $priceParams,
+            )
+            : $this->connection->fetchAssociative(
             "SELECT MIN(pr.amount_minor) min_price,MAX(pr.amount_minor) max_price
              FROM mc_product p
              JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active'

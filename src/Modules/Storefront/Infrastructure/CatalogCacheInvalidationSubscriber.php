@@ -9,7 +9,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
-/** Any saved change in the admin area drops the stored storefront catalogue answers, so the shop never shows old data. */
+/** Conservatively invalidate catalog data on admin writes, except explicitly verified private presentation routes. */
 final readonly class CatalogCacheInvalidationSubscriber implements EventSubscriberInterface
 {
     public function __construct(private StorefrontCacheVersion $version, private StorefrontFacetProjectionStore $facets)
@@ -32,6 +32,17 @@ final readonly class CatalogCacheInvalidationSubscriber implements EventSubscrib
         }
         $route = (string) $request->attributes->get('_route', '');
         if (!str_starts_with($route, 'admin_') || in_array($route, ['admin_login', 'admin_logout', 'admin_login_forgot', 'admin_login_recover'], true)) {
+            return;
+        }
+        // These exact routes only change a private admin profile or a saved list view.
+        // Do not use a prefix exclusion: new admin mutations must still invalidate by default.
+        if (in_array($route, [
+            'admin_account_workspace_save', 'admin_account_quick_links_add', 'admin_account_quick_links_remove',
+            'admin_account_profile', 'admin_account_password', 'admin_dashboard_layout_save',
+            'admin_catalog_saved_view_save', 'admin_catalog_saved_view_delete',
+            'admin_order_saved_view_save', 'admin_order_saved_view_delete',
+            'admin_interface_language',
+        ], true)) {
             return;
         }
         if ($event->getResponse()->getStatusCode() >= 400) {

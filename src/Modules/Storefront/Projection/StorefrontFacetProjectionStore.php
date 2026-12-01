@@ -39,6 +39,15 @@ final readonly class StorefrontFacetProjectionStore
         }
     }
 
+    /** Cheap freshness check for the scheduled warmer; do not read/decode the payload. */
+    public function isFresh(StorefrontContext $context, ?int $categoryId, int $minimumTtl): bool
+    {
+        return (bool) $this->db->fetchOne(
+            'SELECT 1 FROM mc_storefront_facet_projection WHERE store_id=? AND market_id=? AND locale=? AND currency=? AND category_id=? AND expires_at>TIMESTAMPADD(SECOND, ?, UTC_TIMESTAMP(6)) LIMIT 1',
+            [$context->storeId, $context->marketId, $context->locale, $context->currency, $categoryId ?? 0, max(0, $minimumTtl)],
+        );
+    }
+
     /** @param array<string,mixed> $payload */
     public function put(StorefrontContext $context, ?int $categoryId, array $payload, int $ttlSeconds = 300): void
     {
