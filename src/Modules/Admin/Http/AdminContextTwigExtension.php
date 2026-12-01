@@ -22,11 +22,19 @@ final class AdminContextTwigExtension extends AbstractExtension
         private readonly \Commerce\Core\Update\PendingMigrations $migrations,
         private readonly \Commerce\Modules\Admin\Application\AdminQuickLinks $quickLinks,
         private readonly \Commerce\Modules\Admin\Application\SystemLogDigest $logs,
+        private readonly \Commerce\Modules\Admin\Application\AdminWorkspacePreferences $workspace,
     ) {}
 
     public function getFunctions(): array
     {
-        return [new TwigFunction('admin_context_switcher', [$this, 'contextSwitcher']), new TwigFunction('admin_undo_pending', [$this, 'undoPending']), new TwigFunction('admin_pending_migrations', [$this, 'pendingMigrations']), new TwigFunction('admin_attention', [$this, 'attention']), new TwigFunction('admin_quick_links', [$this, 'quickLinks']), new TwigFunction('admin_log_errors', [$this->logs, 'uniqueErrorCount'])];
+        return [new TwigFunction('admin_workspace_preferences', [$this, 'workspacePreferences']), new TwigFunction('admin_context_switcher', [$this, 'contextSwitcher']), new TwigFunction('admin_undo_pending', [$this, 'undoPending']), new TwigFunction('admin_pending_migrations', [$this, 'pendingMigrations']), new TwigFunction('admin_attention', [$this, 'attention']), new TwigFunction('admin_quick_links', [$this, 'quickLinks']), new TwigFunction('admin_log_errors', [$this->logs, 'uniqueErrorCount'])];
+    }
+
+    /** @return array<string,mixed> */
+    public function workspacePreferences(): array
+    {
+        $user = $this->security->getUser();
+        return $user instanceof AdminUser ? $this->workspace->load($user->id) : [];
     }
 
     /** @return list<array{label:string,href:string,icon:string}> */
