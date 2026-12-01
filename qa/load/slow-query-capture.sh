@@ -38,5 +38,7 @@ if [[ -s "$raw" ]]; then
 else
   printf '%s\n' 'No slow/no-index queries captured in this bounded sample.' > var/slow-query-profile.txt
 fi
+# Fingerprints only; make the measured workload visible in job logs without exposing raw SQL.
+cat var/slow-query-profile.txt
 restore
 exit "$status"

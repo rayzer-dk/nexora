@@ -10,6 +10,9 @@ use Symfony\Component\HttpFoundation\Request;
 
 final readonly class StorefrontContextResolver
 {
+    private const STORE_ATTRIBUTE = '_nexora_context_store';
+    private const MARKET_ATTRIBUTE = '_nexora_context_market';
+
     public function __construct(
         private Connection $connection,
         private ?\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface $tokens = null,
@@ -19,14 +22,7 @@ final readonly class StorefrontContextResolver
 
     public function resolve(Request $request): StorefrontContext
     {
-        $host = $this->normalizeHost($request->getHost());
-        $store = $this->storeForHost($host);
-        if (!is_array($store)) {
-            $activeCount = (int) $this->connection->fetchOne("SELECT COUNT(*) FROM mc_store WHERE status='active'");
-            if ($activeCount === 1) {
-                $store = $this->connection->fetchAssociative("SELECT id,name,default_locale,default_currency FROM mc_store WHERE status='active' LIMIT 1");
-            }
-        }
+        $store = $this->storeForRequest($request);
         if (!is_array($store)) {
             throw new \RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('storefront.error.store_not_mapped'));
         }
@@ -81,13 +77,9 @@ final readonly class StorefrontContextResolver
     public function storeIdForRequest(Request $request): ?int
     {
         try {
-            $store = $this->storeForHost($this->normalizeHost($request->getHost()));
-            if (!is_array($store)) {
-                $rows = $this->connection->fetchFirstColumn("SELECT id FROM mc_store WHERE status='active' LIMIT 2");
-                return count($rows) === 1 ? (int) $rows[0] : null;
-            }
+            $store = $this->storeForRequest($request);
 
-            return (int) $store['id'];
+            return is_array($store) ? (int) $store['id'] : null;
         } catch (\Throwable) {
             return null;
         }
@@ -105,6 +97,28 @@ final readonly class StorefrontContextResolver
         }
 
         return $this->isEnabledLocale($storeId, $locale) ? $locale : null;
+    }
+
+    /** Public store mapping is request-local; never persist customer-specific context or share it across requests.
+     * @return array<string,mixed>|false
+     */
+    private function storeForRequest(Request $request): array|false
+    {
+        $host = $this->normalizeHost($request->getHost());
+        $memo = $request->attributes->get(self::STORE_ATTRIBUTE);
+        if (is_array($memo) && ($memo['host'] ?? null) === $host && is_array($memo['store'] ?? null)) {
+            return $memo['store'];
+        }
+        $store = $this->storeForHost($host);
+        if (!is_array($store)) {
+            // LIMIT 2 detects ambiguity without a separate COUNT and a second read.
+            $rows = $this->connection->fetchAllAssociative("SELECT id,name,default_locale,default_currency FROM mc_store WHERE status='active' ORDER BY id LIMIT 2");
+            $store = count($rows) === 1 ? $rows[0] : false;
+        }
+        if (is_array($store)) {
+            $request->attributes->set(self::STORE_ATTRIBUTE, ['host' => $host, 'store' => $store]);
+        }
+        return $store;
     }
 
     private function storeForHost(string $host): array|false
@@ -125,19 +139,28 @@ final readonly class StorefrontContextResolver
     private function resolveMarket(int $storeId, Request $request): array|false
     {
         $marketCode = trim((string) ($request->query->get('market') ?: $request->cookies->get('store_market', '')));
+        $memo = $request->attributes->get(self::MARKET_ATTRIBUTE);
+        if (is_array($memo) && ($memo['store'] ?? null) === $storeId && ($memo['code'] ?? null) === $marketCode && is_array($memo['market'] ?? null)) {
+            return $memo['market'];
+        }
         if ($marketCode !== '') {
             $market = $this->connection->fetchAssociative(
                 "SELECT m.id,m.default_locale,m.default_currency,mc.country_code FROM mc_market m LEFT JOIN mc_market_country mc ON mc.market_id=m.id WHERE m.store_id=? AND m.code=? AND m.status='active' ORDER BY mc.country_code ASC LIMIT 1",
                 [$storeId, $marketCode],
             );
             if (is_array($market)) {
+                $request->attributes->set(self::MARKET_ATTRIBUTE, ['store' => $storeId, 'code' => $marketCode, 'market' => $market]);
                 return $market;
             }
         }
-        return $this->connection->fetchAssociative(
+        $market = $this->connection->fetchAssociative(
             "SELECT m.id,m.default_locale,m.default_currency,mc.country_code FROM mc_market m LEFT JOIN mc_market_country mc ON mc.market_id=m.id WHERE m.store_id=? AND m.status='active' ORDER BY m.id ASC,mc.country_code ASC LIMIT 1",
             [$storeId],
         );
+        if (is_array($market)) {
+            $request->attributes->set(self::MARKET_ATTRIBUTE, ['store' => $storeId, 'code' => $marketCode, 'market' => $market]);
+        }
+        return $market;
     }
 
     private function isEnabledLocale(int $storeId, string $locale): bool
