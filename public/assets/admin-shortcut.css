@@ -1,0 +1,4 @@
+.mc-admin-shortcut{position:fixed;inset-inline-start:max(12px,env(safe-area-inset-left));bottom:calc(120px + var(--mc-bar-h,0px) + env(safe-area-inset-bottom));z-index:var(--mc-z-sticky);display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--mc-color-border-strong);border-radius:var(--mc-radius-full);background:var(--mc-color-surface-raised);color:var(--mc-color-text);box-shadow:var(--mc-shadow-md)}
+.mc-admin-shortcut:hover,.mc-admin-shortcut:focus-visible{background:var(--mc-color-primary-fill);color:var(--mc-color-primary-contrast)}
+html.has-cart-drawer .mc-admin-shortcut,body.has-storefront-modal .mc-admin-shortcut,body:has(dialog.gallery-lightbox[open]) .mc-admin-shortcut{visibility:hidden;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){html:not([data-motion=off]) .mc-admin-shortcut{transition:background .15s,color .15s,transform .15s}html[data-motion=full] .mc-admin-shortcut:active{transform:scale(.94)}}

@@ -32,11 +32,12 @@ final class QuickSearchAdminController extends AbstractController
         $user = $this->getUser();
         $query = trim((string) $request->query->get('q', ''));
         if (!$user instanceof AdminUser || mb_strlen($query) < 2 || mb_strlen($query) > 60) {
-            return new JsonResponse(['results' => []]);
+            return new JsonResponse(['results' => []], 200, ['Cache-Control' => 'private, no-store']);
         }
         $storeId = $this->contexts->resolve($request)->storeId;
         $like = '%' . addcslashes($query, '\\%_') . '%';
         $results = [];
+        $personalData = $this->authorization->isGranted($user, AdminPermissionCatalog::PERSONAL_DATA_VIEW, $storeId);
         try {
             if ($this->authorization->isGranted($user, AdminPermissionCatalog::CATALOG_VIEW, $storeId)) {
                 $rows = $this->db->fetchAllAssociative(
@@ -51,15 +52,21 @@ final class QuickSearchAdminController extends AbstractController
                 }
             }
             if ($this->authorization->isGranted($user, AdminPermissionCatalog::ORDERS_VIEW, $storeId)) {
-                $rows = $this->db->fetchAllAssociative(
-                    'SELECT public_id,order_number,customer_name,customer_email FROM mc_sales_order WHERE store_id=? AND (order_number LIKE ? OR customer_email LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?) ORDER BY id DESC LIMIT ' . self::LIMIT,
-                    [$storeId, $like, $like, $like, $like],
-                );
+                $rows = $personalData
+                    ? $this->db->fetchAllAssociative(
+                        'SELECT public_id,order_number,customer_name,customer_email FROM mc_sales_order WHERE store_id=? AND (order_number LIKE ? OR customer_email LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?) ORDER BY id DESC LIMIT ' . self::LIMIT,
+                        [$storeId, $like, $like, $like, $like],
+                    )
+                    : $this->db->fetchAllAssociative(
+                        'SELECT public_id,order_number FROM mc_sales_order WHERE store_id=? AND order_number LIKE ? ORDER BY id DESC LIMIT ' . self::LIMIT,
+                        [$storeId, $like],
+                    );
                 foreach ($rows as $row) {
-                    $results[] = ['type' => 'order', 'label' => (string) $row['order_number'], 'detail' => trim((string) $row['customer_name'] . ' ' . (string) $row['customer_email']), 'href' => '/admin/orders/' . Uuid::fromBinary((string) $row['public_id'])->toRfc4122()];
+                    $detail = $personalData ? trim((string) $row['customer_name'] . ' ' . (string) $row['customer_email']) : '';
+                    $results[] = ['type' => 'order', 'label' => (string) $row['order_number'], 'detail' => $detail, 'href' => '/admin/orders/' . Uuid::fromBinary((string) $row['public_id'])->toRfc4122()];
                 }
             }
-            if ($this->authorization->isGranted($user, AdminPermissionCatalog::CUSTOMERS_VIEW, $storeId)) {
+            if ($personalData && $this->authorization->isGranted($user, AdminPermissionCatalog::CUSTOMERS_VIEW, $storeId)) {
                 $rows = $this->db->fetchAllAssociative(
                     "SELECT display_name,email FROM mc_customer WHERE status<>'deleted' AND EXISTS (SELECT 1 FROM mc_store_customer sc WHERE sc.customer_id=mc_customer.id AND sc.store_id=?) AND (email LIKE ? OR display_name LIKE ? OR phone_e164 LIKE ?) ORDER BY id DESC LIMIT " . self::LIMIT,
                     [$storeId, $like, $like, $like],
@@ -72,6 +79,6 @@ final class QuickSearchAdminController extends AbstractController
             // a search box must never throw at the merchant
         }
 
-        return new JsonResponse(['results' => $results]);
+        return new JsonResponse(['results' => $results], 200, ['Cache-Control' => 'private, no-store']);
     }
 }

@@ -48,6 +48,7 @@ export default defineConfig({
         blogPageCss: 'assets/storefront/pages/blog.css',
         consentCss: 'assets/storefront/consent.css',
         adminWorkspace: 'assets/admin/features/workspace-layout.js',
+        adminShortcutCss: 'assets/storefront/admin-shortcut.css',
         adminWorkspaceCss: 'assets/admin/workspace-layout.css',
         adminRuntimeCss: 'assets/admin/admin-runtime.css',
         adminFeatureCss: 'assets/admin/admin-builder-media.css',

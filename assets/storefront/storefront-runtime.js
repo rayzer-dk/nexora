@@ -1248,3 +1248,6 @@ initEcommerceEvents();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(); });
   window.addEventListener('pagehide', send);
 })();
+
+// Only browsers that have opened an authenticated admin page load this optional feature.
+try { if (Date.now()-Number(localStorage.getItem('mc.admin.shortcut.hint')||0)<86400000) void import('./features/admin-shortcut.js').then(({initAdminShortcut})=>initAdminShortcut(iconNode)).catch(()=>{}); } catch (_) {}

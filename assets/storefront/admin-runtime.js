@@ -2890,6 +2890,9 @@ function initAccessibleNames() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // A non-secret browser hint; the storefront verifies the actual session and permission independently.
+  try { if (document.body.dataset.workspaceOwner) localStorage.setItem('mc.admin.shortcut.hint',String(Date.now())); } catch (_) {}
+  document.querySelectorAll('form[action="/admin/logout"]').forEach(form=>form.addEventListener('submit',()=>{try{localStorage.removeItem('mc.admin.shortcut.hint');}catch(_){}}));
   initFlashToasts();
   initAdminAjaxForms();
   tidyTimestamps();

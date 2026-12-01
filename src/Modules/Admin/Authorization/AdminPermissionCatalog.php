@@ -22,6 +22,7 @@ final class AdminPermissionCatalog
     public const ORDERS_REFUND = 'orders.refund';
     public const ORDERS_EXPORT = 'orders.export';
     public const CUSTOMERS_VIEW = 'customers.view';
+    public const PERSONAL_DATA_VIEW = 'personal_data.view';
     public const CUSTOMERS_MANAGE = 'customers.manage';
     public const CUSTOMERS_EXPORT = 'customers.export';
     public const CONTENT_VIEW = 'content.view';
