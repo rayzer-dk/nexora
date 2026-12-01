@@ -6,10 +6,10 @@ if (!base) throw new Error('BASE_URL is required');
 const routes = [
   ['home', '/'],
   ['catalog', '/catalog'],
-  ['catalog_api', '/api/v1/catalog/products?limit=24'],
   ['search', '/catalog?q=' + encodeURIComponent(__ENV.SEARCH_TERM || 'test')],
   ['cart', '/cart'],
 ];
+if (__ENV.CATALOG_API_ENABLED === '1') routes.push(['catalog_api', '/api/v1/catalog/products?limit=24']);
 if (__ENV.FORUM_ENABLED === '1') routes.push(['forum', '/forum']);
 if (__ENV.PRODUCT_PATH) {
   if (!/^\/(?!\/)/.test(__ENV.PRODUCT_PATH)) throw new Error('PRODUCT_PATH must be a local path');
