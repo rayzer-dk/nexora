@@ -1,0 +1,12 @@
+/* Workspace customization is opt-in. Controls stay out of normal table navigation. */
+.mc-nav-edit{align-self:flex-end;margin:2px 6px}
+.mc-layout-toolbar{display:flex;justify-content:flex-end;gap:4px;padding-block:2px}
+.mc-column-tools{display:inline-flex;gap:2px;vertical-align:middle;margin-inline-start:4px}
+.mc-column-tools[hidden],.mc-layout-toolbar [hidden]{display:none!important}
+.mc-column-move,.mc-column-resize,.mc-layout-editing .admin-nav__label{touch-action:none;cursor:grab}
+.mc-column-resize{cursor:ew-resize}
+.mc-layout-target{outline:2px dashed var(--mc-color-primary);outline-offset:-2px}
+.mc-layout-editing .admin-nav__label{outline:1px dashed var(--mc-color-border-strong);outline-offset:-1px}
+.mc-layout-editing th{white-space:normal}
+.mc-layout-toolbar [aria-pressed=true],.mc-nav-edit[aria-pressed=true]{color:var(--mc-color-primary)}
+@media(prefers-reduced-motion:no-preference){html:not([data-motion=off]) .mc-layout-toolbar button,html:not([data-motion=off]) .mc-nav-edit{transition:color .15s,background-color .15s}}

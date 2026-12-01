@@ -47,6 +47,8 @@ export default defineConfig({
         accountPageCss: 'assets/storefront/pages/account.css',
         blogPageCss: 'assets/storefront/pages/blog.css',
         consentCss: 'assets/storefront/consent.css',
+        adminWorkspace: 'assets/admin/features/workspace-layout.js',
+        adminWorkspaceCss: 'assets/admin/workspace-layout.css',
         adminRuntimeCss: 'assets/admin/admin-runtime.css',
         adminFeatureCss: 'assets/admin/admin-builder-media.css',
         adminLandingCss: 'assets/admin/landing-editor.css',

@@ -51,6 +51,8 @@ const checks = [
   ['forum_concepts_css', 'assets/storefront/forum-concepts.css'],
   ['page_css_landing', 'assets/storefront/landing.css'],
   ['page_css_landing_cover', 'assets/storefront/landing-cover.css'],
+  ['admin_workspace_css', 'assets/admin/workspace-layout.css'],
+  ['admin_workspace_js', 'assets/admin/features/workspace-layout.js'],
   ['admin_core_css', 'assets/admin/admin-runtime.css'],
   ['admin_feature_css', 'assets/admin/admin-builder-media.css'],
   ['admin_landing_css', 'assets/admin/landing-editor.css'],

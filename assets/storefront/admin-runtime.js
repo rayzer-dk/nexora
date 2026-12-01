@@ -1,4 +1,5 @@
 import '../admin/admin-runtime.js';
+import { configureNavOrder, initColumnLayouts } from '../admin/features/workspace-layout.js';
 import { initMotionPreference } from '../shared/motion-preference.js';
 import { addToastCountdown, playMotion } from '../shared/motion-actions.js';
 initMotionPreference();
@@ -1130,7 +1131,7 @@ function enhanceTable(table) {
       render(true);
     };
     th.addEventListener('click', (event) => { if (!event.target.closest('a, button, input, select, label')) go(); });
-    th.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); go(); } });
+    th.addEventListener('keydown', (event) => { if (event.target === th && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); go(); } });
   });
 
   let query = '';
@@ -1157,7 +1158,7 @@ function enhanceTable(table) {
   function ordered() {
     const source = query ? original.filter((row) => haystack.get(row).includes(query)) : original;
     if (state.col < 0) return source.slice();
-    const keyed = source.map((row, i) => ({ row, i, v: tableCellValue(row.cells[state.col]) }));
+    const keyed = source.map((row, i) => ({ row, i, v: tableCellValue(row.cells[headers[state.col].cellIndex]) }));
     keyed.sort((a, b) => {
       const an = Number.isNaN(a.v.num), bn = Number.isNaN(b.v.num);
       let r;
@@ -1251,6 +1252,7 @@ function initNavAccordion() {
     } else if (current) current.items.push(el);
   });
   if (!groups.length) return;
+  configureNavOrder(nav, groups, lucideIconNode);
   const stored = (() => { try { return localStorage.getItem('mc_admin_nav_group'); } catch { return null; } })();
   const activeGroup = groups.find((g) => g.items.some((el) => el.classList?.contains('is-active')));
   const open = (group, save) => {
@@ -1264,7 +1266,7 @@ function initNavAccordion() {
   };
   groups.forEach((g, i) => {
     const text = g.label.textContent.trim();
-    g.label.dataset.group = String(i);
+    g.label.dataset.group ||= String(i);
     g.label.setAttribute('role', 'button');
     g.label.tabIndex = 0;
     g.label.replaceChildren(document.createTextNode(text), lucideIconNode('chevron-down', 14));
@@ -1272,7 +1274,7 @@ function initNavAccordion() {
     g.label.addEventListener('click', toggle);
     g.label.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   });
-  open(activeGroup || groups[Number(stored)] || groups[0], false);
+  open(activeGroup || groups.find(g => g.label.dataset.group === stored) || groups[0], false);
   nav.classList.add('is-accordion');
   keepNavScroll(nav);
 }
@@ -2911,6 +2913,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAccessibleNames();
   initTemplateEditors();
   initDataTables();
+  initColumnLayouts(lucideIconNode);
   initMediaPresetForm();
   initHelpTips();
   initColorFields();
