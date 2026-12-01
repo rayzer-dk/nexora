@@ -96,7 +96,7 @@ export const Video = Node.create({
 
 let iconLibrary: Promise<Record<string, string>> | null = null;
 const loadIcons = (): Promise<Record<string, string>> => {
-  iconLibrary ??= window.fetch('/admin/icons.json', { credentials: 'same-origin' })
+  iconLibrary ??= window.fetch('/admin/icons.json', { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
     .then((response) => (response.ok ? response.json() : { icons: {} }))
     .then((data: { icons?: Record<string, string> }) => data.icons ?? {})
     .catch(() => ({}));

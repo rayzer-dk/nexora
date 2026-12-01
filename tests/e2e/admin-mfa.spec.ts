@@ -106,6 +106,13 @@ test('admin two-factor: enrolment, challenge gate, replay protection, recovery c
     recovery = [];
 
     await signOut(page);
+    // A background icon request from the previous page must not become the post-login destination.
+    const icons = await page.request.get('/admin/icons.json', {
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      maxRedirects: 0,
+    });
+    expect(icons.status()).toBe(302);
+    expect(icons.headers()['location']).toMatch(/\/admin\/login$/);
     await signIn(page);
     await page.waitForURL(/\/admin$/);
   } finally {

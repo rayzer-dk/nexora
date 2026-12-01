@@ -227,7 +227,7 @@ function ensureConfirmDialog() {
 // Markup: <div data-icon-picker><input type="hidden" data-icon-input name="…" value="…"><button type="button" data-icon-open>…</button></div>
 let iconLibraryPromise = null;
 function loadIconLibrary() {
-  iconLibraryPromise ??= window.fetch('/admin/icons.json', { credentials: 'same-origin' })
+  iconLibraryPromise ??= window.fetch('/admin/icons.json', { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
     .then((response) => (response.ok ? response.json() : Promise.reject(new Error('icons'))))
     .then((data) => data.icons || {})
     .catch(() => { iconLibraryPromise = null; return {}; });
