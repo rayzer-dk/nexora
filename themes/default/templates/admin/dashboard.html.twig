@@ -176,7 +176,7 @@
 <div class="dash-widgets" data-dash-widgets data-dash-custom="{{ dash_layout.widths|default([])|length ? '1' : '0' }}">
 {% for key in dash_layout.order %}{% set widget_body = attribute(widgets, key) %}{% if widget_body|striptags|trim is not empty or '<svg' in widget_body or '<img' in widget_body %}{% set off = key in dash_layout.hidden %}<div class="dash-widget{{ off ? ' is-off' : '' }}" data-dash-widget="{{ key }}" data-dash-width="{{ dash_layout.widths[key]|default('auto') }}" data-dash-off="{{ off ? '1' : '0' }}">
   <div class="dash-widget__bar" data-dash-bar hidden>
-    <span class="dash-widget__handle" data-dash-handle draggable="true" title="{{ ui_text('admin.dashboard.layout_drag') }}">{{ ui_icon('grip-vertical', 16) }}</span>
+    <button type="button" class="admin-icon-button dash-widget__handle" data-dash-handle aria-label="{{ ui_text('admin.dashboard.layout_drag') }}" title="{{ ui_text('admin.dashboard.layout_drag') }}">{{ ui_icon('grip-vertical', 16) }}</button>
     <strong>{{ widget_names[key] }}</strong>
     <span class="dash-widget__tools">
       <button type="button" class="admin-icon-button" data-dash-width-toggle aria-pressed="{{ dash_layout.widths[key]|default('auto') == 'half' ? 'true' : 'false' }}" aria-label="{{ ui_text('admin.workspace.half_width') }}" title="{{ ui_text('admin.workspace.half_width') }}">{{ ui_icon('columns-2',16) }}</button>

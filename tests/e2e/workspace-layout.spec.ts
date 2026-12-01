@@ -119,6 +119,11 @@ test('dashboard preset and widget width persist per administrator', async ({ pag
     await open.click();
     await layout.locator('[data-dash-preset="orders"]').click();
     await expect(widgets.first()).toHaveAttribute('data-dash-widget','orders');
+    const orderHandle = page.locator('[data-dash-widget="orders"] [data-dash-handle]');
+    await orderHandle.press('ArrowDown');
+    await expect(widgets.nth(1)).toHaveAttribute('data-dash-widget','orders');
+    await orderHandle.press('ArrowUp');
+    await expect(widgets.first()).toHaveAttribute('data-dash-widget','orders');
     const orders=page.locator('[data-dash-widget="orders"]');
     await orders.locator('[data-dash-width-toggle]').click();
     await expect(orders).toHaveAttribute('data-dash-width','half');

@@ -26,7 +26,7 @@ const write = async (name,value) => {
     const response=await fetch(target,{
       method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-Token':document.body.dataset.workspaceCsrf||''},
-      body:JSON.stringify({name,value}),signal:AbortSignal.timeout(10000)
+      body:JSON.stringify({name,value}),signal:window.AbortSignal.timeout(10000)
     });
     if(!response.ok||!(await response.json()).saved)return false;
     if(value===null)delete profile()[name];else profile()[name]=value;
@@ -49,7 +49,7 @@ const ordered = (items, keys, id) => {
 };
 const animateMove = (nodes, mutate) => {
   const root=document.documentElement;
-  if(root.dataset.motion!=='full'||root.dataset.motionBudget==='low'||matchMedia('(prefers-reduced-motion: reduce)').matches){mutate();return;}
+  if(root.dataset.motion!=='full'||root.dataset.motionBudget==='low'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){mutate();return;}
   const old=nodes.map(node=>[node,node.getBoundingClientRect()]);
   mutate();
   old.forEach(([node,rect])=>{
@@ -66,7 +66,7 @@ const paintToggle = (b, editing, icon) => {
 
 // Pointer capture supports both mouse and touch without relying on HTML drag/drop.
 // Reorder only on release: clicking the handle never changes the layout.
-function bindMove(handle, enabled, findTarget, move, keyboard) {
+export function bindMove(handle, enabled, findTarget, move, keyboard) {
   let drag = null;
   handle.addEventListener('pointerdown', (event) => {
     if (!enabled() || event.button !== 0 || !event.isPrimary) return;
@@ -77,8 +77,7 @@ function bindMove(handle, enabled, findTarget, move, keyboard) {
   const clear = () => { drag?.target?.classList.remove('mc-layout-target'); drag = null; };
   handle.addEventListener('pointermove', (event) => {
     if (!drag || drag.id !== event.pointerId) return;
-    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6) return;
-    const target = findTarget(event);
+    const target = enabled() && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>=6 ? findTarget(event) : null;
     if (target === drag.target) return;
     drag.target?.classList.remove('mc-layout-target');
     drag.target = target;
@@ -86,7 +85,7 @@ function bindMove(handle, enabled, findTarget, move, keyboard) {
   });
   handle.addEventListener('pointerup', (event) => {
     if (!drag || drag.id !== event.pointerId) return;
-    const target = drag.target;
+    const target = enabled() && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>=6 ? findTarget(event) : null;
     clear();
     if (target) move(target);
   });
@@ -136,6 +135,9 @@ export function configureNavOrder(nav, groups, icon) {
   });
   groups.forEach(g => {
     g.label.addEventListener('click', e => { if (editing) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    g.label.addEventListener('keydown', e => {
+      if (editing && ['Enter',' '].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
     bindMove(g.label, () => editing && !saving,
       e => document.elementFromPoint(e.clientX,e.clientY)?.closest('.admin-nav__label[data-group]'),
       target => shift(g, groups.find(x => x.label === target)),

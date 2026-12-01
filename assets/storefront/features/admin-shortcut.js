@@ -13,6 +13,7 @@ export function initAdminShortcut(iconNode) {
     last = Date.now();
     const controller = new AbortController();
     pending = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
       const params = new URLSearchParams({
         kind: document.body.dataset.adminEditKind || '',
@@ -26,7 +27,7 @@ export function initAdminShortcut(iconNode) {
       if (response.type==='opaqueredirect' || response.status===401) { clear(); hide(); return; }
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) { hide(); return; }
       const payload = await response.json();
-      if (!payload.href || !readHint()) { hide(); return; }
+      if (controller.signal.aborted || typeof payload.href !== 'string' || !payload.href || !readHint()) { hide(); return; }
       const target = new URL(payload.href, location.origin);
       if (target.origin !== location.origin || !/^\/admin(?:\/|$)/.test(target.pathname)) { hide(); return; }
       if (!document.querySelector('[data-admin-shortcut-style]')) {
@@ -43,8 +44,9 @@ export function initAdminShortcut(iconNode) {
         link.append(iconNode('pencil',18));document.body.append(link);
       }
       link.href=target.pathname+target.search;
-    } catch (_) { hide(); } finally { pending=null; }
+    } catch (_) { hide(); } finally { window.clearTimeout(timeout); if (pending === controller) pending=null; }
   };
+  window.addEventListener('pagehide',()=>{pending?.abort();hide();});
   window.addEventListener('focus',()=>void update());
   window.addEventListener('pageshow',e=>{if(e.persisted)void update(true);});
   window.addEventListener('storage',e=>{if(e.key===marker){if(!readHint()){pending?.abort();hide();}else void update(true);}});

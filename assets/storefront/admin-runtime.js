@@ -1,5 +1,5 @@
 import '../admin/admin-runtime.js';
-import { configureNavOrder, initColumnLayouts } from '../admin/features/workspace-layout.js';
+import { bindMove, configureNavOrder, initColumnLayouts } from '../admin/features/workspace-layout.js';
 import { initMotionPreference } from '../shared/motion-preference.js';
 import { addToastCountdown, playMotion } from '../shared/motion-actions.js';
 initMotionPreference();
@@ -3011,7 +3011,6 @@ function initDashboardLayout() {
   const widgets = () => qa(':scope > [data-dash-widget]', root);
   const snapshot = () => widgets().map((node) => ({ node, off: node.dataset.dashOff === '1', width: node.dataset.dashWidth || 'auto' }));
   let before = [];
-  let dragged = null;
 
   const paint = (node) => {
     const off = node.dataset.dashOff === '1';
@@ -3059,7 +3058,7 @@ function initDashboardLayout() {
       const top=node.getBoundingClientRect().top;
       if (step < 0) root.insertBefore(node, other); else other.after(node);
       if(document.documentElement.dataset.motion==='full' && document.documentElement.dataset.motionBudget!=='low')playMotion(node,[{transform:'translateY('+(top-node.getBoundingClientRect().top)+'px)'},{transform:'none'}],{duration:180});
-      node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      node.scrollIntoView({ block: 'nearest', behavior: document.documentElement.dataset.motion === 'full' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
       return;
     }
     if (target.closest('[data-dash-toggle]')) {
@@ -3088,31 +3087,28 @@ function initDashboardLayout() {
       paint(node);root.append(node);
     });
   });
-  root.addEventListener('dragstart', (event) => {
-    const handle = event.target instanceof Element ? event.target.closest('[data-dash-handle]') : null;
-    const node = handle?.closest('[data-dash-widget]');
-    if (!handle || !node) return;
-    dragged = node;
-    node.classList.add('is-dragging');
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', node.dataset.dashWidget || '');
-      const bar = q('[data-dash-bar]', node);
-      if (bar) event.dataTransfer.setDragImage(bar, 16, 16);
-    }
+  // Use the same pointer/keyboard model as sidebar and table customization.
+  // Pointer capture supports touch, pen and mouse without native drag ghosts.
+  widgets().forEach(node => {
+    const handle = q('[data-dash-handle]', node);
+    if (!handle) return;
+    const moveTo = other => {
+      const list = widgets();
+      const from = list.indexOf(node);
+      const to = list.indexOf(other);
+      if (from < 0 || to < 0 || from === to) return;
+      const before = node.getBoundingClientRect();
+      if (from < to) other.after(node); else other.before(node);
+      if (document.documentElement.dataset.motion === 'full' && document.documentElement.dataset.motionBudget !== 'low') {
+        const after = node.getBoundingClientRect();
+        playMotion(node, [{ transform: 'translate(' + (before.left-after.left) + 'px,' + (before.top-after.top) + 'px)' }, { transform: 'none' }], { duration: 180 });
+      }
+      handle.focus({preventScroll:true});
+    };
+    bindMove(handle, () => root.classList.contains('is-editing'),
+      event => document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-dash-widget]'),
+      moveTo, step => moveTo(widgets()[widgets().indexOf(node)+step]));
   });
-  root.addEventListener('dragover', (event) => {
-    if (!dragged) return;
-    event.preventDefault();
-    const over = event.target instanceof Element ? event.target.closest('[data-dash-widget]') : null;
-    if (!over || over === dragged || over.parentElement !== root) return;
-    const box = over.getBoundingClientRect();
-    // Compare against the bar height for tall blocks, so the block does not jump back and forth under the pointer.
-    const reference = Math.min(box.height / 2, 80);
-    if (event.clientY - box.top > reference) over.after(dragged); else root.insertBefore(dragged, over);
-  });
-  root.addEventListener('drop', (event) => { if (dragged) event.preventDefault(); });
-  root.addEventListener('dragend', () => { dragged?.classList.remove('is-dragging'); dragged = null; });
 
   form.addEventListener('submit', () => {
     const holder = q('[data-dash-inputs]', form);

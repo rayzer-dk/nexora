@@ -18,3 +18,6 @@
 .dash-widgets[data-dash-custom="1"]>.dash-widget[data-dash-width="half"] .dash-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
 .dash-widget[data-dash-width="half"] [data-dash-width-toggle]{color:var(--mc-color-primary)}
 @media(min-width:1280px){.dash-widgets[data-dash-custom="1"]{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-widgets[data-dash-custom="1"]>.dash-widget{grid-column:1/-1}.dash-widgets[data-dash-custom="1"]>.dash-widget[data-dash-width="half"]{grid-column:auto}}
+
+.dash-widget__handle { touch-action: none; cursor: grab; }
+.dash-widget__handle:active { cursor: grabbing; }
