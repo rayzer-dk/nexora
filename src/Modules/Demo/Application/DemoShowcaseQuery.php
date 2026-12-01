@@ -6,11 +6,12 @@ namespace Commerce\Modules\Demo\Application;
 
 use Commerce\Modules\Content\Contract\LatestArticlesInterface;
 use Commerce\Modules\Storefront\Domain\StorefrontContext;
+use Commerce\Modules\Storefront\Infrastructure\CatalogQueryMemo;
 use Doctrine\DBAL\Connection;
 
 final readonly class DemoShowcaseQuery
 {
-    public function __construct(private Connection $connection, private LatestArticlesInterface $blog){}
+    public function __construct(private Connection $connection, private LatestArticlesInterface $blog, private ?CatalogQueryMemo $queryMemo = null){}
 
     /** @return array<string,mixed>|null */
     public function homepage(StorefrontContext $context): ?array
@@ -42,7 +43,7 @@ final readonly class DemoShowcaseQuery
             ],
             'promos'=>$this->promos($context),
             'counts'=>[
-                'products'=>(int)$this->connection->fetchOne("SELECT COUNT(*) FROM mc_product WHERE status='published'"),
+                'products'=>$this->publishedProductCount($context),
                 'categories'=>(int)$this->connection->fetchOne("SELECT COUNT(*) FROM mc_store_category WHERE store_id=? AND status='active'",[$context->storeId]),
             ],
             'brands'=>array_map(static fn(mixed $name):string=>(string)$name,$brands),
@@ -52,6 +53,20 @@ final readonly class DemoShowcaseQuery
                 'text'=>\Commerce\Core\I18n\CanonicalUiText::get('php.modules.demo.application.demoshowcasequery.10_na_demo_zamovlennia_vid_2_000'),
             ],
         ];
+    }
+
+    private function publishedProductCount(StorefrontContext $context): int
+    {
+        $sql = "SELECT COUNT(*) FROM mc_product p
+            JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active'
+            JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=? AND mp.status='active'
+            WHERE p.status='published'
+                AND (sp.published_at IS NULL OR sp.published_at<=UTC_TIMESTAMP(6))
+                AND (mp.published_at IS NULL OR mp.published_at<=UTC_TIMESTAMP(6))
+                AND NOT EXISTS (SELECT 1 FROM mc_product_extra x WHERE x.product_id=p.id AND x.hidden=1)";
+        $params = [$context->storeId, $context->marketId];
+        $load = fn (): int => (int) $this->connection->fetchOne($sql, $params);
+        return $this->queryMemo !== null ? $this->queryMemo->remember($sql, $params, $load) : $load();
     }
 
     /**

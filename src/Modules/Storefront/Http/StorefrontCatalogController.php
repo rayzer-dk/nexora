@@ -107,7 +107,7 @@ final class StorefrontCatalogController extends AbstractController
         $page = max(1, $request->query->getInt('page', 1));
         $filter = $this->catalogFilter($request);
         if ($page === 1 && $filter->search !== '' && !$filter->isFilteredExceptSearch()) {
-            $exactUrl = $this->exactIdentifierUrl($context->storeId, $context->locale, $filter->search);
+            $exactUrl = $this->exactIdentifierUrl($context->storeId, $context->marketId, $context->locale, $filter->search);
             if ($exactUrl !== null) {
                 return $this->redirect($exactUrl, 302);
             }
@@ -659,11 +659,11 @@ final class StorefrontCatalogController extends AbstractController
         return $result;
     }
 
-    private function exactIdentifierUrl(int $storeId,string $locale,string $query): ?string
+    private function exactIdentifierUrl(int $storeId,int $marketId,string $locale,string $query): ?string
     {
         $value=trim($query); if($value===''||mb_strlen($value,'UTF-8')>190)return null;
         try{
-            $rows=$this->db->fetchAllAssociative("SELECT DISTINCT sr.path,v.public_id variant_public_id FROM mc_product_variant v JOIN mc_product p ON p.id=v.product_id AND p.status='published' JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active' JOIN mc_seo_route sr ON sr.id=(SELECT srx.id FROM mc_seo_route srx JOIN mc_store srxs ON srxs.id=srx.store_id WHERE srx.store_id=? AND srx.locale IN (?,srxs.default_locale) AND srx.entity_type='product' AND srx.entity_public_id=p.public_id ORDER BY (srx.locale=srxs.default_locale) ASC LIMIT 1) WHERE v.status='active' AND (v.sku=? OR v.gtin=? OR v.mpn=?) LIMIT 2",[$storeId,$storeId,$locale,$value,$value,$value]);
+            $rows=$this->db->fetchAllAssociative("SELECT DISTINCT sr.path,v.public_id variant_public_id FROM mc_product_variant v JOIN mc_product p ON p.id=v.product_id AND p.status='published' JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=? AND sp.status='active' JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=? AND mp.status='active' JOIN mc_seo_route sr ON sr.id=(SELECT srx.id FROM mc_seo_route srx JOIN mc_store srxs ON srxs.id=srx.store_id WHERE srx.store_id=? AND srx.locale IN (?,srxs.default_locale) AND srx.entity_type='product' AND srx.entity_public_id=p.public_id ORDER BY (srx.locale=srxs.default_locale) ASC LIMIT 1) WHERE v.status='active' AND (sp.published_at IS NULL OR sp.published_at<=UTC_TIMESTAMP(6)) AND (mp.published_at IS NULL OR mp.published_at<=UTC_TIMESTAMP(6)) AND NOT EXISTS (SELECT 1 FROM mc_product_extra x WHERE x.product_id=p.id AND x.hidden=1) AND (v.sku=? OR v.gtin=? OR v.mpn=?) LIMIT 2",[$storeId,$marketId,$storeId,$locale,$value,$value,$value]);
             if(count($rows)!==1)return null;
             $variant=\Symfony\Component\Uid\Uuid::fromBinary((string)$rows[0]['variant_public_id'])->toRfc4122();
             return '/'.ltrim((string)$rows[0]['path'],'/').'?variant='.rawurlencode($variant);

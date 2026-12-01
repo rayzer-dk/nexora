@@ -129,8 +129,11 @@ final readonly class CachedStorefrontCatalogQuery
                 $item->expiresAfter(min(60, $precomputed['ttl']));
                 return $precomputed['payload'];
             }
+            // This is filter metadata, not a quoted price or available stock. Keep the
+            // live fallback for five minutes (less than the scheduled projection TTL).
+            // Catalog changes still invalidate the versioned key; checkout validates live.
             $result = $this->inner->catalogFacets($context, $categoryId);
-            $item->expiresAfter(60);
+            $item->expiresAfter(300);
             return $result;
         }, 0.0);
     }
