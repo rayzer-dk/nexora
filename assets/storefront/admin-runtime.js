@@ -1837,7 +1837,7 @@ function initCommandPalette() {
     const label = document.createElement('span');
     label.textContent = item.detail ? `${item.label} · ${item.detail}` : item.label;
     const key = document.createElement('kbd');
-    key.textContent = item.type ? t(`js_qs_${item.type}`) : String(index + 1);
+    key.textContent = item.type_label || (item.type ? t(`js_qs_${item.type}`) : String(index + 1));
     link.append(label, key);
     return link;
   };
@@ -1855,12 +1855,16 @@ function initCommandPalette() {
   const searchData = (query) => {
     stopSearch(); render(query);
     const value=query.trim();
-    if(value.length<2)return;
+    if(value.length<2||value.length>60)return;
     const mine=sequence;
     timer=window.setTimeout(async()=>{
       const controller=new AbortController();pendingSearch=controller;
       try {
-        const response=await fetch('/admin/api/quick-search?q='+encodeURIComponent(value),{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin',cache:'no-store',signal:controller.signal});
+        const params = new URLSearchParams(location.search);
+        const target = new URL('/admin/api/quick-search', location.origin);
+        target.searchParams.set('q', value);
+        for (const key of ['store_id','market_id','locale','currency']) if (params.has(key)) target.searchParams.set(key, params.get(key));
+        const response=await fetch(target,{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin',cache:'no-store',signal:controller.signal});
         if(!response.ok||mine!==sequence)return;
         const payload=await response.json();
         if(mine!==sequence)return;
@@ -1868,25 +1872,42 @@ function initCommandPalette() {
       } catch(_) { /* navigation stays available */ } finally { if(pendingSearch===controller)pendingSearch=null; }
     },220);
   };
+  let closeTimer = 0;
+  let focusBefore = null;
   const open = () => {
-    remote = [];
+    window.clearTimeout(closeTimer);
+    stopSearch();
+    focusBefore = document.activeElement;
+    input.value = '';
     render('');
     palette.hidden = false;
     palette.setAttribute('aria-hidden', 'false');
     document.body.classList.add('has-admin-modal');
     requestAnimationFrame(() => palette.classList.add('is-open'));
-    window.setTimeout(() => input.focus(), 30);
+    requestAnimationFrame(() => { if (!palette.hidden && palette.getAttribute('aria-hidden') === 'false') input.focus(); });
   };
   const close = () => {
     stopSearch();
     palette.classList.remove('is-open');
     palette.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('has-admin-modal');
-    window.setTimeout(() => { palette.hidden = true; input.value = ''; }, 180);
+    window.clearTimeout(closeTimer);
+    palette.hidden = true;
+    input.value = '';
+    focusBefore?.focus({preventScroll:true});
   };
   input.addEventListener('input', () => searchData(input.value));
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { const first = q('a', results); if (first) { event.preventDefault(); window.location.assign(first.href); } }
+  palette.addEventListener('keydown', (event) => {
+    const rows = qa('a', results);
+    const current = rows.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!rows.length) return;
+      event.preventDefault();
+      const next = event.key === 'ArrowDown' ? Math.min(rows.length-1,current+1) : current-1;
+      if (next < 0) input.focus(); else rows[next].focus();
+    } else if (event.key === 'Enter' && document.activeElement === input && rows.length) {
+      event.preventDefault(); window.location.assign(rows[0].href);
+    }
   });
   qa('[data-command-close]', palette).forEach((node) => node.addEventListener('click', close));
   qa('[data-command-open]').forEach((node) => node.addEventListener('click', open));

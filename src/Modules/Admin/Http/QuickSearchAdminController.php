@@ -34,21 +34,54 @@ final class QuickSearchAdminController extends AbstractController
         if (!$user instanceof AdminUser || mb_strlen($query) < 2 || mb_strlen($query) > 60) {
             return new JsonResponse(['results' => []], 200, ['Cache-Control' => 'private, no-store']);
         }
-        $storeId = $this->contexts->resolve($request)->storeId;
+        $context = $this->contexts->resolve($request);
+        $storeId = $context->storeId;
+        $canEdit = $this->authorization->isGranted($user, AdminPermissionCatalog::CATALOG_MANAGE, $storeId);
+        $scope = ['store_id' => $storeId, 'market_id' => $context->marketId, 'locale' => $context->locale, 'currency' => $context->currency];
         $like = '%' . addcslashes($query, '\\%_') . '%';
         $results = [];
         $personalData = $this->authorization->isGranted($user, AdminPermissionCatalog::PERSONAL_DATA_VIEW, $storeId);
         try {
             if ($this->authorization->isGranted($user, AdminPermissionCatalog::CATALOG_VIEW, $storeId)) {
+                // Exact SKU / barcode / MPN lookups use indexed variant columns. Only fall back to substring matching when no exact result exists.
                 $rows = $this->db->fetchAllAssociative(
-                    "SELECT DISTINCT p.public_id,t.name,(SELECT v.sku FROM mc_product_variant v WHERE v.product_id=p.id ORDER BY v.sort_order LIMIT 1) sku
-                     FROM mc_product p JOIN mc_product_translation t ON t.product_id=p.id AND t.store_id=?
-                     WHERE t.name LIKE ? OR EXISTS (SELECT 1 FROM mc_product_variant v WHERE v.product_id=p.id AND v.sku LIKE ?)
-                     ORDER BY p.id DESC LIMIT " . self::LIMIT,
-                    [$storeId, $like, $like],
+                    "SELECT p.public_id,t.name,MIN(v.sku) AS sku
+                     FROM mc_product_variant v
+                     JOIN mc_product p ON p.id=v.product_id
+                     JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?
+                     JOIN mc_product_translation t ON t.product_id=p.id AND t.store_id=sp.store_id AND t.locale=?
+                     WHERE v.sku=? OR v.gtin=? OR v.mpn=?
+                     GROUP BY p.id,p.public_id,t.name ORDER BY p.id DESC LIMIT " . self::LIMIT,
+                    [$storeId, $context->locale, $query, $query, $query],
                 );
+                if ($rows === []) {
+                    $rows = $this->db->fetchAllAssociative(
+                        "SELECT p.public_id,t.name,(SELECT v.sku FROM mc_product_variant v WHERE v.product_id=p.id ORDER BY v.sort_order,v.id LIMIT 1) sku
+                         FROM mc_product p JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?
+                         JOIN mc_product_translation t ON t.product_id=p.id AND t.store_id=sp.store_id AND t.locale=?
+                         WHERE t.name LIKE ? OR EXISTS (SELECT 1 FROM mc_product_variant v WHERE v.product_id=p.id AND (v.sku LIKE ? OR v.gtin LIKE ? OR v.mpn LIKE ?))
+                         ORDER BY p.id DESC LIMIT " . self::LIMIT,
+                        [$storeId, $context->locale, $like, $like, $like, $like],
+                    );
+                }
                 foreach ($rows as $row) {
-                    $results[] = ['type' => 'product', 'label' => (string) $row['name'], 'detail' => (string) ($row['sku'] ?? ''), 'href' => '/admin/catalog/products/' . Uuid::fromBinary((string) $row['public_id'])->toRfc4122() . '/edit'];
+                    $href = $canEdit
+                        ? '/admin/catalog/products/' . Uuid::fromBinary((string) $row['public_id'])->toRfc4122() . '/edit'
+                        : '/admin/catalog/products?search=' . rawurlencode((string) $row['name']);
+                    $results[] = ['type' => 'product', 'label' => (string) $row['name'], 'detail' => (string) ($row['sku'] ?? ''), 'href' => $href];
+                }
+                $categories = $this->db->fetchAllAssociative(
+                    "SELECT c.public_id,ct.name FROM mc_category c
+                     JOIN mc_store_category sc ON sc.category_id=c.id AND sc.store_id=?
+                     JOIN mc_category_translation ct ON ct.category_id=c.id AND ct.store_id=sc.store_id AND ct.locale=?
+                     WHERE ct.name LIKE ? ORDER BY c.sort_order,c.id LIMIT " . self::LIMIT,
+                    [$storeId, $context->locale, $like],
+                );
+                foreach ($categories as $row) {
+                    $href = $canEdit
+                        ? '/admin/catalog/categories/' . Uuid::fromBinary((string) $row['public_id'])->toRfc4122() . '/edit'
+                        : '/admin/catalog/categories?search=' . rawurlencode((string) $row['name']);
+                    $results[] = ['type' => 'category', 'type_label' => \Commerce\Core\I18n\CanonicalUiText::get('admin.catalog.categories.katehoriia'), 'label' => (string) $row['name'], 'detail' => '', 'href' => $href];
                 }
             }
             if ($this->authorization->isGranted($user, AdminPermissionCatalog::ORDERS_VIEW, $storeId)) {
@@ -79,6 +112,11 @@ final class QuickSearchAdminController extends AbstractController
             // a search box must never throw at the merchant
         }
 
+        // A result always opens in the store/market/language in which it was found, even after another tab changes context.
+        foreach ($results as &$result) {
+            $result['href'] .= (str_contains($result['href'], '?') ? '&' : '?') . http_build_query($scope, '', '&', PHP_QUERY_RFC3986);
+        }
+        unset($result);
         return new JsonResponse(['results' => $results], 200, ['Cache-Control' => 'private, no-store']);
     }
 }

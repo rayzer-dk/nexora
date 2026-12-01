@@ -72,6 +72,20 @@ test('ROLE_VIEWER is genuinely read-only and store scoped at the server', async 
   expect(orders?.status()).toBe(200);
   await expectNoServerError(page);
 
+  // A read-only viewer must not receive customer data or order contact details via Ctrl+K.
+  const ordersSearch = await page.request.get('/admin/api/quick-search', { params: { q: 'DEMO-' } });
+  expect(ordersSearch.ok()).toBeTruthy();
+  expect(ordersSearch.headers()['cache-control']).toContain('no-store');
+  const ordersPayload = (await ordersSearch.json()).results;
+  expect(ordersPayload.some((row: {type: string}) => row.type === 'order')).toBeTruthy();
+  for (const row of ordersPayload.filter((row: {type: string}) => row.type === 'order')) {
+    expect(row.detail).toBe('');
+    expect(row.href).toContain('store_id=');
+  }
+  const contacts = await page.request.get('/admin/api/quick-search', { params: { q: '@demo.nexora.test' } });
+  expect(contacts.ok()).toBeTruthy();
+  expect((await contacts.json()).results.filter((row: {type: string}) => ['order','customer'].includes(row.type))).toEqual([]);
+
   const createProduct = await page.goto('/admin/catalog/products/new', { waitUntil: 'domcontentloaded' });
   expect(createProduct?.status()).toBe(403);
 
