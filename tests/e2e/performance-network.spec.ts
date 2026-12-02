@@ -129,3 +129,18 @@ test('ordinary admin pages do not download the full icon library until requested
   expect(iconRequests).toBe(1);
   await page.keyboard.press('Escape');
 });
+
+test('related-product lookup returns exact SKUs in one bounded request', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-desktop' || process.env.E2E_PERFORMANCE !== '1', 'Dedicated admin network audit');
+  await loginAdmin(page);
+  const params = new URLSearchParams();
+  for (const sku of ['DEMO-027', 'DEMO-078', 'NX-E2E-NONEXISTENT']) params.append('skus[]', sku);
+  const response = await page.request.get('/admin/catalog/products/lookup?' + params);
+  expect(response.ok()).toBe(true);
+  const body = await response.json() as { items: Array<{ sku: string; name: string }> };
+  expect(body.items.map(item => item.sku).sort()).toEqual(['DEMO-027', 'DEMO-078']);
+  expect(body.items.every(item => item.name.length > 0)).toBe(true);
+  const excessive = new URLSearchParams();
+  for (let i = 0; i < 21; i++) excessive.append('skus[]', 'DEMO-' + i);
+  expect((await page.request.get('/admin/catalog/products/lookup?' + excessive)).status()).toBe(400);
+});

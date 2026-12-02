@@ -72,6 +72,9 @@ foreach ($countVariants as $name => $sql) {
     $report['exact_count_comparison'][$name] = ['count' => $count, 'median_ms' => $samples[1], 'samples_ms' => $samples, 'plan' => json_decode((string) $plan, true, 512, JSON_THROW_ON_ERROR)];
 }
 $report['exact_count_matches'] = $report['exact_count_comparison']['product_exists']['count'] === $report['exact_count_comparison']['price_join_distinct']['count'];
+if (!$report['exact_count_matches']) {
+    throw new RuntimeException('Exact catalog count strategies disagree on the disposable fixture');
+}
 
 // Report overlapping leading index columns for review only; unique/FK constraints and optimizer use
 // must be checked before any drop. Never change schema from a diagnostic script.

@@ -26,7 +26,20 @@ final class ProductLookupAdminController extends AbstractController
         $params = [$context->storeId, $context->locale, $context->storeId];
         $order = 'pt.name';
         $suggestFor = trim((string) $request->query->get('for', ''));
-        if ($query !== '') {
+        $limit = 12;
+        $requestedSkus = $request->query->all()['skus'] ?? null;
+        if ($requestedSkus !== null) {
+            if (!is_array($requestedSkus) || count($requestedSkus) > 20) {
+                return new JsonResponse(['items' => []], 400);
+            }
+            $skus = array_values(array_unique(array_filter($requestedSkus, static fn (mixed $sku): bool => is_string($sku) && $sku !== '' && strlen($sku) <= 255)));
+            if ($skus === []) {
+                return new JsonResponse(['items' => []]);
+            }
+            $where = ' AND v.sku IN (' . implode(',', array_fill(0, count($skus), '?')) . ')';
+            array_push($params, ...$skus);
+            $limit = count($skus);
+        } elseif ($query !== '') {
             $like = '%' . addcslashes($query, '%_\\') . '%';
             $where = ' AND (pt.name LIKE ? OR v.sku LIKE ?)';
             $params[] = $like;
@@ -49,7 +62,7 @@ final class ProductLookupAdminController extends AbstractController
              JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?
              JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=sp.store_id AND pt.locale=?
              JOIN mc_product_variant v ON v.product_id=p.id AND v.sort_order=0
-             WHERE sp.store_id=?{$where} ORDER BY {$order} LIMIT 12",
+             WHERE sp.store_id=?{$where} ORDER BY {$order} LIMIT {$limit}",
             $params,
         );
 

@@ -2350,9 +2350,9 @@ function initSkuPickers() {
         chips.append(chip);
       });
     };
-    const fetchItems = async (params) => {
+    const fetchItems = async (params, signal) => {
       try {
-        const response = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const response = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', signal });
         if (!response.ok) return [];
         return (await response.json()).items || [];
       } catch (_error) {
@@ -2380,19 +2380,38 @@ function initSkuPickers() {
       results.hidden = results.children.length === 0;
     };
     let timer = 0;
-    search.addEventListener('input', () => {
+    let lookup = null;
+    const cancelLookup = () => {
       window.clearTimeout(timer);
+      lookup?.abort();
+      lookup = null;
+    };
+    const loadResults = async (params) => {
+      const current = new AbortController();
+      lookup = current;
+      const items = await fetchItems(params, current.signal);
+      if (lookup !== current || current.signal.aborted) return;
+      lookup = null;
+      showResults(items);
+    };
+    search.addEventListener('input', () => {
+      cancelLookup();
       const term = search.value.trim();
       if (term.length < 2) { results.hidden = true; return; }
-      timer = window.setTimeout(async () => showResults(await fetchItems({ q: term })), 250);
+      timer = window.setTimeout(() => { void loadResults({ q: term }); }, 250);
     });
     search.addEventListener('keydown', (event) => { if (event.key === 'Enter') event.preventDefault(); });
-    suggest.addEventListener('click', async () => showResults(await fetchItems({ for: productId })));
+    suggest.addEventListener('click', () => { cancelLookup(); void loadResults({ for: productId }); });
     paintChips();
-    skus.slice(0, 20).forEach(async (sku) => {
-      const found = (await fetchItems({ q: sku })).find((item) => item.sku === sku);
-      if (found) { names.set(sku, found.name); paintChips(); }
-    });
+    const known = [...new Set(skus)].slice(0, 20);
+    if (known.length) {
+      const params = new URLSearchParams();
+      known.forEach((sku) => params.append('skus[]', sku));
+      void fetchItems(params).then((items) => {
+        items.forEach((item) => { if (known.includes(item.sku)) names.set(item.sku, item.name); });
+        paintChips();
+      });
+    }
   });
 }
 

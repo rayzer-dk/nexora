@@ -324,7 +324,18 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         // Do not memoize result membership for live stock, price ranges or rating filters.
         $memoEligible = !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null && $filter->minRating === 0;
         if ($includeTotal) {
-            if (!$requiresJoinedSearch && !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null) {
+            if ($categoryId === null && !$filter->isFiltered()) {
+                // The unfiltered 500k fixture measured the same exact count with a cheaper price-driven plan.
+                // Keep the existing plan for selective filters until their own measurements justify a switch.
+                $countWhere = implode(' AND ', array_filter($conditions, static fn (string $condition): bool => $condition !== 'pr.amount_minor IS NOT NULL'));
+                $countSql = "SELECT COUNT(DISTINCT p.id) FROM mc_price px
+                     JOIN mc_product_variant v ON v.id=px.variant_id AND v.status='active' AND v.sort_order=0
+                     JOIN mc_product p ON p.id=v.product_id
+                     JOIN mc_store_product sp ON sp.product_id=p.id AND sp.store_id=?
+                     JOIN mc_market_product mp ON mp.product_id=p.id AND mp.market_id=?
+                     JOIN mc_product_translation pt ON pt.product_id=p.id AND pt.store_id=? AND pt.locale=?
+                     WHERE {$pricePredicate} AND {$countWhere}";
+            } elseif (!$requiresJoinedSearch && !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null) {
                 // Without a price filter, eligibility needs only an existing price, not its winning row.
                 $countWhere = implode(' AND ', array_filter($conditions, static fn (string $condition): bool => $condition !== 'pr.amount_minor IS NOT NULL'));
                 $countSql = "SELECT COUNT(*) FROM mc_product p
