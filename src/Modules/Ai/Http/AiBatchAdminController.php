@@ -47,10 +47,9 @@ final class AiBatchAdminController extends AbstractController
         return $this->render('@storefront/admin/ai/batch.html.twig', [
             'selection' => $selection === null ? null : ['task' => $selection['task'], 'count' => count($selection['ids'])],
             'selection_providers' => $selection !== null && $selection['task'] !== 'translate' ? array_values(array_filter($providers, static fn (array $p): bool => !$p['translation_only'])) : $providers,
-            'review_count' => $this->batches->reviewCount($storeId),
             'locales' => array_values(array_filter($locales, static fn (array $l): bool => !$l['is_default'])),
             'default_locale' => array_values(array_filter($locales, static fn (array $l): bool => $l['is_default']))[0] ?? null,
-            'providers' => $this->batches->providers($storeId),
+            'providers' => $providers,
             'entity_types' => AiBatchService::ENTITY_TYPES,
         ] + $this->state($storeId));
     }

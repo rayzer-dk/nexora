@@ -76,6 +76,23 @@ if (!$report['exact_count_matches']) {
     throw new RuntimeException('Exact catalog count strategies disagree on the disposable fixture');
 }
 
+// Compare search count plans on the same broad substring used by the k6 fixture.
+$searchMatch = "sd.store_id=$store AND sd.locale=$locale AND sd.document LIKE '%scaleitem%'";
+$searchVariants = [
+    'product_exists' => $countVariants['product_exists'] . " AND EXISTS (SELECT 1 FROM mc_search_document sd WHERE sd.product_id=p.id AND $searchMatch)",
+    'document_join_price' => $countVariants['price_join_distinct'] . " AND EXISTS (SELECT 1 FROM mc_search_document sd WHERE sd.product_id=p.id AND $searchMatch)",
+];
+$report['search_count_comparison'] = [];
+foreach ($searchVariants as $name => $sql) {
+    $plan = $pdo->query('EXPLAIN FORMAT=JSON ' . $sql)->fetchColumn();
+    $start = hrtime(true);
+    $count = (int) $pdo->query($sql)->fetchColumn();
+    $report['search_count_comparison'][$name] = ['count' => $count, 'ms' => (hrtime(true) - $start) / 1e6, 'plan' => json_decode((string) $plan, true, 512, JSON_THROW_ON_ERROR)];
+}
+if ($report['search_count_comparison']['product_exists']['count'] !== $report['search_count_comparison']['document_join_price']['count']) {
+    throw new RuntimeException('Search count strategies disagree on the disposable fixture');
+}
+
 // Report overlapping leading index columns for review only; unique/FK constraints and optimizer use
 // must be checked before any drop. Never change schema from a diagnostic script.
 $indexes = $pdo->query("SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,SUB_PART,COLLATION

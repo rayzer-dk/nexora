@@ -47,3 +47,33 @@ test('the signed-in customer account has no WCAG 2.2 AA violations', async ({ pa
   }
   expect(problems).toEqual([]);
 });
+
+test('dynamically inserted admin controls receive accessible names', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-desktop', 'Admin accessibility regression');
+  await loginAdmin(page);
+  await page.goto('/admin', { waitUntil: 'load' });
+  await page.evaluate(() => {
+    const region = document.createElement('div');
+    region.id = 'e2e-dynamic-controls';
+    document.body.append(region);
+    const button = document.createElement('button');
+    button.dataset.testAction = '';
+    region.append(button);
+    const input = document.createElement('input');
+    input.name = 'test_filter';
+    region.append(input);
+    const pre = document.createElement('pre');
+    pre.textContent = 'test';
+    region.append(pre);
+    const link = document.createElement('a');
+    link.href = '/admin/orders';
+    link.textContent = 'Orders';
+    region.append(link);
+    link.replaceChildren();
+  });
+  const region = page.locator('#e2e-dynamic-controls');
+  await expect(region.locator('button')).toHaveAttribute('aria-label', /\S/);
+  await expect(region.locator('input')).toHaveAttribute('aria-label', 'test filter');
+  await expect(region.locator('pre')).toHaveAttribute('tabindex', '0');
+  await expect(region.locator('a')).toHaveAttribute('aria-label', /\S/);
+});

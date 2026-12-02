@@ -200,6 +200,33 @@ final class AiBatchServiceTest extends TestCase
         return $this->batches->start(1, 'owner@example.test', ['kind' => 'translate', 'entity_types' => ['product'], 'locales' => $locales, 'mode' => $mode, 'provider' => 'stub']);
     }
 
+    public function testProgressGroupsMultipleBatchesWithoutMixingStoresOrLocales(): void
+    {
+        $now = '2026-01-01 00:00:00';
+        foreach ([1 => 1, 2 => 1, 3 => 2] as $id => $store) {
+            $this->db->insert('mc_ai_batch', [
+                'id' => $id, 'public_id' => 'batch-' . $id, 'store_id' => $store,
+                'kind' => 'translate', 'options_json' => '{"locales":["en-US","de-DE"]}',
+                'status' => 'running', 'created_by' => 'test', 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+        foreach ([[1, 1, 'en-US', 'done'], [1, 1, 'de-DE', 'pending'], [2, 1, 'en-US', 'review'], [3, 2, 'en-US', 'done']] as [$batch, $store, $locale, $status]) {
+            $this->db->insert('mc_ai_batch_job', [
+                'batch_id' => $batch, 'store_id' => $store, 'entity_type' => 'product',
+                'entity_id' => 1, 'locale' => $locale, 'task' => 'translate', 'status' => $status,
+            ]);
+        }
+        $progress = $this->batches->progress(1);
+        self::assertCount(2, $progress);
+        self::assertSame('batch-2', $progress[0]['batch']['public_id']);
+        self::assertSame(1, $progress[0]['totals']['review']);
+        self::assertSame(0, $progress[0]['per_locale']['de-DE']['done']);
+        self::assertSame('batch-1', $progress[1]['batch']['public_id']);
+        self::assertSame(1, $progress[1]['per_locale']['en-US']['done']);
+        self::assertSame(1, $progress[1]['per_locale']['de-DE']['pending']);
+        self::assertSame([], $this->batches->progress(999));
+    }
+
     public function testOnlyUntranslatedIsQueuedByDefaultAndEverythingWhenOverwriting(): void
     {
         $this->start();

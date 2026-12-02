@@ -2899,14 +2899,19 @@ function initAccessibleNames() {
     const index = Array.from(cell.parentElement.children).indexOf(cell);
     return table.querySelectorAll('thead th')[index]?.textContent.trim() || '';
   };
+  const controls = 'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]), select, textarea, button, [role="button"], a[href], summary, pre';
+  const within = (root, selector) => [
+    ...(root instanceof Element && root.matches(selector) ? [root] : []),
+    ...root.querySelectorAll(selector),
+  ];
   const apply = (root) => {
-    root.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]), select, textarea').forEach((el) => {
+    within(root, 'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]), select, textarea').forEach((el) => {
       if (named(el) || el.closest('label')?.textContent.trim()) return;
       const first = Object.keys(el.dataset)[0];
       const name = columnHeader(el) || el.getAttribute('placeholder') || humanize(el.getAttribute('name')) || humanize(first);
       if (name) el.setAttribute('aria-label', name);
     });
-    root.querySelectorAll('button, [role="button"]').forEach((el) => {
+    within(root, 'button, [role="button"]').forEach((el) => {
       if (el.textContent.trim() || named(el)) return;
       const alt = el.querySelector('img[alt]:not([alt=""])')?.getAttribute('alt');
       let name = alt || '';
@@ -2915,22 +2920,43 @@ function initAccessibleNames() {
       if (!name) name = humanize(Object.keys(el.dataset)[0]) || t('js_a11y_action');
       el.setAttribute('aria-label', name);
     });
-    root.querySelectorAll('a[href]').forEach((el) => {
+    within(root, 'a[href]').forEach((el) => {
       if (el.textContent.trim() || named(el) || el.querySelector('img[alt]:not([alt=""]), svg[aria-label]')) return;
       let name;
       try { name = humanize(decodeURIComponent(new URL(el.href, location.href).pathname.split('/').filter(Boolean).pop() || '')); } catch { name = ''; }
       el.setAttribute('aria-label', name || t('js_a11y_open'));
     });
-    root.querySelectorAll('summary').forEach((el) => {
+    within(root, 'summary').forEach((el) => {
       if (el.textContent.trim() || named(el)) return;
       el.setAttribute('aria-label', el.parentElement?.getAttribute('aria-label') || t('js_a11y_details'));
     });
     // A code block that scrolls must be reachable from the keyboard.
-    root.querySelectorAll('pre:not([tabindex])').forEach((el) => { el.tabIndex = 0; });
+    within(root, 'pre:not([tabindex])').forEach((el) => { el.tabIndex = 0; });
   };
   apply(document);
+  const pending = new Set();
   let timer = 0;
-  new MutationObserver(() => { window.clearTimeout(timer); timer = window.setTimeout(() => apply(document), 150); }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((records) => {
+    for (const record of records) {
+      // Text changes can remove the visible name of an existing control.
+      if (record.target instanceof Element) {
+        const owner = record.target.closest(controls);
+        if (owner) pending.add(owner);
+      }
+      for (const node of record.addedNodes) {
+        if (node instanceof Element) pending.add(node);
+      }
+    }
+    if (!pending.size || timer) return;
+    timer = window.setTimeout(() => {
+      timer = 0;
+      const roots = [...pending].filter((root) => root.isConnected);
+      pending.clear();
+      for (const root of roots) {
+        if (!roots.some((other) => other !== root && other.contains(root))) apply(root);
+      }
+    }, 150);
+  }).observe(document.body, { childList: true, subtree: true });
 }
 
 document.addEventListener('DOMContentLoaded', () => {

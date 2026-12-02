@@ -250,6 +250,18 @@ final class AiBatchService
             "SELECT id,public_id,kind,options_json,status,created_by,created_at,updated_at FROM mc_ai_batch WHERE store_id=? ORDER BY CASE WHEN status IN ('running','paused','limit') THEN 0 ELSE 1 END, id DESC LIMIT " . max(1, min(50, $limit)),
             [$storeId],
         );
+        if ($batches === []) {
+            return [];
+        }
+        $ids = array_map(static fn (array $b): int => (int) $b['id'], $batches);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $counts = [];
+        foreach ($this->db->fetchAllAssociative(
+            "SELECT batch_id,locale,status,COUNT(*) AS n FROM mc_ai_batch_job WHERE batch_id IN ({$placeholders}) GROUP BY batch_id,locale,status",
+            $ids,
+        ) as $row) {
+            $counts[(int) $row['batch_id']][] = $row;
+        }
         $out = [];
         foreach ($batches as $b) {
             $options = json_decode((string) $b['options_json'], true) ?: [];
@@ -258,7 +270,7 @@ final class AiBatchService
                 $perLocale[(string) $locale] = ['done' => 0, 'failed' => 0, 'pending' => 0, 'skipped' => 0, 'review' => 0];
             }
             $totals = ['done' => 0, 'failed' => 0, 'pending' => 0, 'skipped' => 0, 'review' => 0];
-            foreach ($this->db->fetchAllAssociative('SELECT locale,status,COUNT(*) AS n FROM mc_ai_batch_job WHERE batch_id=? GROUP BY locale,status', [(int) $b['id']]) as $c) {
+            foreach ($counts[(int) $b['id']] ?? [] as $c) {
                 $key = match ((string) $c['status']) {
                     'pending', 'failed', 'skipped', 'review' => (string) $c['status'],
                     'rejected' => 'skipped',
@@ -269,7 +281,10 @@ final class AiBatchService
                 $totals[$key] += (int) $c['n'];
             }
             $failures = [];
-            foreach ($this->db->fetchAllAssociative("SELECT entity_type,entity_id,locale,error FROM mc_ai_batch_job WHERE batch_id=? AND status='failed' ORDER BY id DESC LIMIT 5", [(int) $b['id']]) as $f) {
+            $failedRows = $totals['failed'] > 0
+                ? $this->db->fetchAllAssociative("SELECT entity_type,entity_id,locale,error FROM mc_ai_batch_job WHERE batch_id=? AND status='failed' ORDER BY id DESC LIMIT 5", [(int) $b['id']])
+                : [];
+            foreach ($failedRows as $f) {
                 $failures[] = ['entity_type' => (string) $f['entity_type'], 'entity_id' => (int) $f['entity_id'], 'locale' => (string) $f['locale'], 'error' => (string) $f['error'], 'name' => $this->entityName($storeId, (string) $f['entity_type'], (int) $f['entity_id'])];
             }
             $out[] = [
