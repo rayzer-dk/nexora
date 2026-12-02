@@ -378,10 +378,12 @@ function initIconPickers() {
   };
 
   // Show the chosen icon in the field right away (the page only renders the name).
-  loadIconLibrary().then((data) => {
-    library = data;
-    fields.forEach((field) => { const input = q('[data-icon-input]', field); paint(field, input.value, true); });
-  });
+  if (fields.some((field) => q('[data-icon-input]', field)?.value)) {
+    loadIconLibrary().then((data) => {
+      library = data;
+      fields.forEach((field) => { const input = q('[data-icon-input]', field); paint(field, input.value, true); });
+    });
+  }
   fields.forEach((field) => q('[data-icon-open]', field)?.addEventListener('click', () => open(field)));
   window.mcPickIcon = () => new Promise((resolve) => { open({ resolve }); });
 }
@@ -3432,12 +3434,18 @@ function initAiBatch() {
   };
   const active = () => qa('[data-ai-batch]', list).some((box) => box.dataset.status === 'running');
   let busy = false;
+  let polling = false;
   const refresh = async () => {
-    if (busy || document.hidden) return;
+    if (busy || polling || document.hidden) return;
+    polling = true;
     try {
       const response = await fetch(list.dataset.url || '', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
-      if (response.ok && paint(await response.json())) window.location.reload();
+      if (response.ok) {
+        const data = await response.json();
+        if (!busy && paint(data)) window.location.reload();
+      }
     } catch (_) { /* the next tick tries again */ }
+    finally { polling = false; }
   };
   if (active()) window.setInterval(refresh, 20000);
   const run = q('[data-ai-batch-run]', list);
@@ -3571,14 +3579,18 @@ function initProductPickers() {
     }
     let timer = 0;
     let request = 0;
+    let controller = null;
     search.addEventListener('input', () => {
       window.clearTimeout(timer);
+      controller?.abort();
+      const mine = ++request;
       const needle = search.value.trim();
       if (needle.length < 2) { results.hidden = true; return; }
       timer = window.setTimeout(async () => {
-        const mine = ++request;
+        const current = new AbortController();
+        controller = current;
         try {
-          const response = await fetch(`/admin/api/catalog/products?limit=10&search=${encodeURIComponent(needle)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+          const response = await fetch(`/admin/api/catalog/products?limit=10&search=${encodeURIComponent(needle)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', signal: current.signal });
           const data = response.ok ? await response.json() : { items: [] };
           if (mine !== request) return;
           const taken = new Set(ids());
@@ -3599,7 +3611,8 @@ function initProductPickers() {
             return li;
           }));
           results.hidden = rows.length === 0;
-        } catch (_) { results.hidden = true; }
+        } catch (_) { if (mine === request && !current.signal.aborted) results.hidden = true; }
+        finally { if (controller === current) controller = null; }
       }, 220);
     });
     document.addEventListener('click', (event) => { if (!wrap.contains(event.target)) results.hidden = true; });

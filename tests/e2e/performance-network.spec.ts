@@ -107,3 +107,25 @@ test('default branding loads only the visible variant and offscreen cards have l
     await expect.poll(()=>dark.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
   } finally {await context.close();}
 });
+
+test('ordinary admin pages do not download the full icon library until requested', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-desktop' || process.env.E2E_PERFORMANCE !== '1', 'Dedicated admin network audit');
+  let iconRequests = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/admin/icons.json') iconRequests++;
+  });
+  await loginAdmin(page);
+  await page.goto('/admin/catalog/products', { waitUntil: 'load' });
+  await expect(page.locator('[data-icon-picker]')).toHaveCount(0);
+  await expect(page.locator('[data-icon-dialog]')).toBeAttached();
+  expect(iconRequests).toBe(0);
+  const requested = page.waitForResponse(response => new URL(response.url()).pathname === '/admin/icons.json');
+  await page.evaluate(() => {
+    const picker = (window as unknown as { mcPickIcon: () => Promise<string | null> }).mcPickIcon;
+    void picker();
+  });
+  expect((await requested).ok()).toBe(true);
+  await expect(page.locator('[data-icon-grid] [data-icon]').first()).toBeVisible();
+  expect(iconRequests).toBe(1);
+  await page.keyboard.press('Escape');
+});

@@ -197,8 +197,15 @@ final readonly class DashboardService
                 SELECT v.id,v.sku,
                        (SELECT COALESCE(MAX(oi.name),v.sku) FROM mc_sales_order_item oi WHERE oi.variant_id=v.id) name,
                        (SELECT GREATEST(0,COALESCE(SUM(sl.stocked_quantity-sl.reserved_quantity-sl.safety_stock),0)) FROM mc_variant_inventory_item vii JOIN mc_stock_level sl ON sl.inventory_item_id=vii.inventory_item_id WHERE vii.variant_id=v.id) available,
-                       (SELECT COALESCE(SUM(x.quantity),0) FROM mc_sales_order_item x JOIN mc_sales_order xo ON xo.id=x.order_id WHERE x.variant_id=v.id AND xo.store_id=? AND xo.status NOT IN ('cancelled') AND xo.created_at>=?) sold
-                FROM mc_product_variant v
+                       sales.sold
+                FROM (
+                    SELECT x.variant_id,SUM(x.quantity) sold
+                    FROM mc_sales_order xo
+                    JOIN mc_sales_order_item x ON x.order_id=xo.id
+                    WHERE xo.store_id=? AND xo.status NOT IN ('cancelled') AND xo.created_at>=?
+                    GROUP BY x.variant_id HAVING SUM(x.quantity)>0
+                ) sales
+                JOIN mc_product_variant v ON v.id=sales.variant_id
                 JOIN mc_store_product sp ON sp.product_id=v.product_id AND sp.store_id=?
              ) s WHERE s.sold>0 AND s.available/(s.sold/30)<14 ORDER BY cover_days ASC LIMIT 6",
             [$storeId, $since, $storeId],

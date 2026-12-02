@@ -193,14 +193,20 @@ function initForumNotifications() {
     finally { busy = false; }
   };
   let timer = 0;
+  let lastStart = 0;
   const seconds = Number(bar.dataset.pollSeconds);
   const interval = [15,30,60].includes(seconds) ? seconds * 1000 : 15000;
+  const tick = () => {
+    if (document.hidden || busy || Date.now() - lastStart < interval) return;
+    lastStart = Date.now();
+    void refresh();
+  };
   const start = () => {
     if (timer) window.clearInterval(timer);
     timer = 0;
     if (!document.hidden) {
-      void refresh();
-      timer = window.setInterval(refresh,interval);
+      tick();
+      timer = window.setInterval(tick,interval);
     }
   };
   document.addEventListener('visibilitychange',start);
