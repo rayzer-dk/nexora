@@ -93,6 +93,46 @@ if ($report['search_count_comparison']['product_exists']['count'] !== $report['s
     throw new RuntimeException('Search count strategies disagree on the disposable fixture');
 }
 
+// Compare the exact top-score recommendation shortcut on the seeded product when applicable.
+$sourceBrand = $pdo->query("SELECT brand_id FROM mc_product WHERE id=$product")->fetchColumn();
+$sourceCategories = $pdo->query("SELECT category_id FROM mc_product_category WHERE product_id=$product ORDER BY category_id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
+$hasAttributes = (bool) $pdo->query("SELECT 1 FROM mc_product_attribute_value WHERE product_id=$product LIMIT 1")->fetchColumn();
+$hasBrand = $sourceBrand !== false && $sourceBrand !== null;
+if (!$hasAttributes && count($sourceCategories) <= 1 && ($hasBrand || $sourceCategories !== [])) {
+    $conditions = [];
+    if ($hasBrand) {
+        $conditions[] = 'p2.brand_id=' . (int) $sourceBrand;
+    }
+    if ($sourceCategories !== []) {
+        $conditions[] = 'EXISTS (SELECT 1 FROM mc_product_category pc2 WHERE pc2.product_id=p2.id AND pc2.category_id=' . (int) $sourceCategories[0] . ')';
+    }
+    $same = implode(' AND ', $conditions);
+    $eligible = "JOIN mc_store_product sp2 ON sp2.product_id=p2.id AND sp2.store_id=$store AND sp2.status='active'
+                 JOIN mc_market_product mp2 ON mp2.product_id=p2.id AND mp2.market_id=$market AND mp2.status='active'
+                 WHERE p2.id<>$product AND p2.status='published'
+                 AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p2.id AND pxh.hidden=1)";
+    $recommendationQueries = [
+        'original' => "SELECT p2.id FROM (
+            SELECT product_id,SUM(score) AS base_score FROM (
+                SELECT same_brand.id AS product_id,6 AS score FROM mc_product source JOIN mc_product same_brand ON same_brand.brand_id=source.brand_id WHERE source.id=$product
+                UNION ALL
+                SELECT other.product_id,10 AS score FROM mc_product_category own JOIN mc_product_category other ON other.category_id=own.category_id WHERE own.product_id=$product
+            ) contributions GROUP BY product_id
+        ) candidates JOIN mc_product p2 ON p2.id=candidates.product_id $eligible ORDER BY candidates.base_score DESC,p2.id DESC LIMIT 8",
+        'maximum_score' => "SELECT p2.id FROM mc_product p2 $eligible AND $same ORDER BY p2.id DESC LIMIT 8",
+    ];
+    $report['recommendation_comparison'] = [];
+    foreach ($recommendationQueries as $name => $sql) {
+        $start = hrtime(true);
+        $ids = array_map('intval', $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN));
+        $report['recommendation_comparison'][$name] = ['ids' => $ids, 'ms' => (hrtime(true) - $start) / 1e6];
+    }
+    $top = $report['recommendation_comparison']['maximum_score']['ids'];
+    if ((count($top) === 8 || !$hasBrand || $sourceCategories === []) && $top !== $report['recommendation_comparison']['original']['ids']) {
+        throw new RuntimeException('Recommendation strategies disagree on the disposable fixture');
+    }
+}
+
 // Report overlapping leading index columns for review only; unique/FK constraints and optimizer use
 // must be checked before any drop. Never change schema from a diagnostic script.
 $indexes = $pdo->query("SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,SUB_PART,COLLATION

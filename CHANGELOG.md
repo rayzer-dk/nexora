@@ -1,6 +1,13 @@
 # Changelog
 
-## 4.0.26 (development candidate)
+## 4.0.27 — release candidate
+
+- Reduce unnecessary admin requests, cancel superseded search, batch related SKU lookups and defer the icon library.
+- Batch AI progress SQL, keep catalog caches for queue-only actions, and update batch status fragments without navigating.
+- Optimize exact catalog and indexed search counts; use an exact top-score recommendation shortcut where applicable.
+- Preserve the full sixteen-workflow publication gate, unchanged latency thresholds, and schema 92.
+
+## 4.0.26 — 2026-12-01
 
 - Personal navigation and table column layout editing with explicit apply/cancel, keyboard and pointer support.
 - Authenticated storefront-to-admin editing shortcut with store scope, MFA and no-store response.

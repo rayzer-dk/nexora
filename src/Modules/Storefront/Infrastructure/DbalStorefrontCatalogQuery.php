@@ -257,6 +257,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
 
         $acceleratedSearchIds = null;
         $requiresJoinedSearch = false;
+        $usesDocumentSearch = false;
         if (trim($filter->search) !== '') {
             $accelerated = $this->searchCandidates->candidates($context, $filter->search, 5000);
             if ($accelerated !== null) {
@@ -273,6 +274,7 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
                     // Built-in index: names in every language, brand, categories, SKU; word forms, typos, the other alphabet and keyboard layout.
                     $prepared = $this->searchIndex->prepare($context->storeId, $context->locale, array_map(static fn (array $g): array => array_slice($g, 0, 6), $tokenGroups));
                     foreach ($prepared['groups'] as $stems) {
+                        $usesDocumentSearch = true;
                         $likes = [];
                         foreach ($stems as $stem) {
                             $likes[] = "sd.document LIKE ? ESCAPE '!'";
@@ -324,9 +326,9 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
         // Do not memoize result membership for live stock, price ranges or rating filters.
         $memoEligible = !$filter->inStockOnly && $filter->minPriceMinor === null && $filter->maxPriceMinor === null && $filter->minRating === 0;
         if ($includeTotal) {
-            if ($categoryId === null && !$filter->isFiltered()) {
-                // The unfiltered 500k fixture measured the same exact count with a cheaper price-driven plan.
-                // Keep the existing plan for selective filters until their own measurements justify a switch.
+            if ($categoryId === null && (!$filter->isFiltered() || ($usesDocumentSearch && !$filter->isFilteredExceptSearch()))) {
+                // Measured cheaper exact count for both the global catalog and the broad built-in document search.
+                // Keep selective filters and external candidate queries on their existing plan.
                 $countWhere = implode(' AND ', array_filter($conditions, static fn (string $condition): bool => $condition !== 'pr.amount_minor IS NOT NULL'));
                 $countSql = "SELECT COUNT(DISTINCT p.id) FROM mc_price px
                      JOIN mc_product_variant v ON v.id=px.variant_id AND v.status='active' AND v.sort_order=0
@@ -1190,7 +1192,45 @@ final readonly class DbalStorefrontCatalogQuery implements StorefrontCatalogRead
             if ($hasAttributes) {
                 $params[] = $productId;
             }
-            $load = fn (): array => array_map('intval', $this->connection->fetchFirstColumn($sql, $params));
+            $load = function () use ($hasAttributes, $productId, $context, $limit, $excluded, $notIn, $sql, $params): array {
+                if (!$hasAttributes) {
+                    // With at most one category, candidates sharing every available signal have the maximum
+                    // possible score. If they fill the requested page, the original lower-score candidates
+                    // cannot change the result. Otherwise keep the original exact aggregation.
+                    $categories = $this->connection->fetchFirstColumn(
+                        'SELECT category_id FROM mc_product_category WHERE product_id=? ORDER BY category_id LIMIT 2',
+                        [$productId],
+                    );
+                    $brand = $this->connection->fetchOne('SELECT brand_id FROM mc_product WHERE id=?', [$productId]);
+                    $hasBrand = $brand !== false && $brand !== null;
+                    if (count($categories) <= 1 && ($hasBrand || $categories !== [])) {
+                        $conditions = [];
+                        $fastParams = [$context->storeId, $context->marketId, ...$excluded];
+                        if ($hasBrand) {
+                            $conditions[] = 'p2.brand_id=?';
+                            $fastParams[] = (int) $brand;
+                        }
+                        if ($categories !== []) {
+                            $conditions[] = 'EXISTS (SELECT 1 FROM mc_product_category pc2 WHERE pc2.product_id=p2.id AND pc2.category_id=?)';
+                            $fastParams[] = (int) $categories[0];
+                        }
+                        $fastWhere = implode(' AND ', $conditions);
+                        $top = array_map('intval', $this->connection->fetchFirstColumn(
+                            "SELECT p2.id FROM mc_product p2
+                             JOIN mc_store_product sp2 ON sp2.product_id=p2.id AND sp2.store_id=? AND sp2.status='active'
+                             JOIN mc_market_product mp2 ON mp2.product_id=p2.id AND mp2.market_id=? AND mp2.status='active'
+                             WHERE p2.id NOT IN ({$notIn}) AND p2.status='published'
+                               AND NOT EXISTS (SELECT 1 FROM mc_product_extra pxh WHERE pxh.product_id=p2.id AND pxh.hidden=1)
+                               AND {$fastWhere} ORDER BY p2.id DESC LIMIT {$limit}",
+                            $fastParams,
+                        ));
+                        if (count($top) === $limit || !$hasBrand || $categories === []) {
+                            return $top;
+                        }
+                    }
+                }
+                return array_map('intval', $this->connection->fetchFirstColumn($sql, $params));
+            };
             // Only non-commercial candidate IDs are memoized. The stock filter below and row hydration remain live.
             $ids = $this->queryMemo !== null ? $this->queryMemo->remember($sql, $params, $load) : $load();
         }
