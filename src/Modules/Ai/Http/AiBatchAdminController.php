@@ -38,7 +38,17 @@ final class AiBatchAdminController extends AbstractController
     {
         $storeId = $this->contexts->resolve($request)->storeId;
         if ($request->isXmlHttpRequest() || str_contains((string) $request->headers->get('Accept'), 'application/json')) {
-            return $this->json(['ok' => true] + $this->state($storeId));
+            $state = $this->state($storeId);
+            if ($request->query->getBoolean('fragment')) {
+                return $this->json([
+                    'ok' => true,
+                    'articles' => $this->renderView('@storefront/admin/ai/_batch_articles.html.twig', $state),
+                    'review_html' => $this->renderView('@storefront/admin/ai/_batch_review_link.html.twig', $state),
+                    'review_count' => $state['review_count'],
+                    'usage_label' => CanonicalUiText::get('admin.ai.batch.used_today', ['used' => $state['used'], 'limit' => $state['limit']]),
+                ]);
+            }
+            return $this->json(['ok' => true] + $state);
         }
         $locales = $this->catalog->locales($storeId);
         $selection = $request->query->getBoolean('selection') ? $this->selection($request) : null;

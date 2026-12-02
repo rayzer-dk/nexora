@@ -83,9 +83,14 @@ test('batch translation: queue per language, limit pause without any AI request,
     expect(Number(await page.locator('[data-ai-batch][data-status="running"]').first().locator('[data-locale-row="de-DE"] [data-n="pending"]').textContent())).toBe(pending);
 
     // "process now" with the limit used up: nothing is sent, the batch waits for tomorrow
-    await page.locator('[data-ai-batch-run]').click(); // the page reloads itself when the batch status changes
+    await page.evaluate(() => { (window as unknown as { __batchDocument: boolean }).__batchDocument = true; });
+    await page.locator('[data-ai-batch-run]').click();
     const limited = page.locator('[data-ai-batch][data-status="limit"]').first();
     await expect(limited).toBeVisible({ timeout: 20_000 });
+    expect(await page.evaluate(() => (window as unknown as { __batchDocument?: boolean }).__batchDocument)).toBe(true);
+    await expect(form.locator('input[name="locales[]"][value="de-DE"]')).toBeChecked();
+    await expect(limited.locator('form[action$="/pause"] button')).toBeVisible();
+    await expect(limited.locator('form[action$="/resume"] button')).toBeVisible();
     await expect(limited.locator('[data-ai-batch-state]')).not.toHaveText('');
     await expect(limited.locator('[data-locale-row="de-DE"] [data-n="done"]')).toHaveText('0');
     await expect(limited.locator('[data-locale-row="de-DE"] [data-n="failed"]')).toHaveText('0');

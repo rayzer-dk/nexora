@@ -1,0 +1,1 @@
+{% if review_count > 0 %}<a class="admin-button is-primary" href="{{ path('admin_ai_batch_review') }}" data-ai-review-link>{{ ui_icon('check', 16) }}<span>{{ ui_text('admin.ai.review.open', {count: review_count}) }}</span></a>{% endif %}

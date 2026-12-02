@@ -3459,11 +3459,14 @@ function initAiBatch() {
   if (!list) return;
   const status = q('[data-ai-batch-status]', list);
   const paint = (data) => {
-    // new texts waiting for review: reload, so the "For review" button appears with its count
-    let reload = typeof data.review_count === 'number' && data.review_count > Number(list.dataset.reviewCount || 0);
+    // Structural changes need server-rendered controls, not a document navigation.
+    let reload = typeof data.review_count === 'number' && data.review_count !== Number(list.dataset.reviewCount || 0);
+    if (qa('[data-ai-batch]', list).length !== (data.batches || []).length) reload = true;
     for (const item of data.batches || []) {
       const box = q(`[data-ai-batch="${item.batch.public_id}"]`, list);
-      if (!box || box.dataset.status !== item.batch.status) { reload = true; continue; }
+      if (!box || box.dataset.status !== item.batch.status
+        || Number(box.dataset.failedCount || 0) !== Number(item.totals?.failed || 0)
+        || Number(box.dataset.skippedCount || 0) !== Number(item.totals?.skipped || 0)) { reload = true; continue; }
       for (const [locale, counts] of Object.entries(item.per_locale || {})) {
         const row = q(`[data-locale-row="${locale}"]`, box);
         if (!row) continue;
@@ -3489,14 +3492,35 @@ function initAiBatch() {
   const active = () => qa('[data-ai-batch]', list).some((box) => box.dataset.status === 'running');
   let busy = false;
   let polling = false;
+  const refreshFragment = async (manual = false) => {
+    const url = new URL(list.dataset.url || location.href, location.href);
+    url.searchParams.set('fragment', '1');
+    const response = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+    if (!response.ok) throw new Error(t('admin.ai.draft_failed'));
+    const data = await response.json();
+    if (!data.ok || typeof data.articles !== 'string' || typeof data.review_html !== 'string') throw new Error(t('admin.ai.draft_failed'));
+    if (!manual && busy) return;
+    const template = document.createElement('template');
+    template.innerHTML = data.articles;
+    qa('[data-ai-batch], [data-ai-batch-empty-list]', list).forEach((node) => node.remove());
+    list.append(template.content);
+    const review = q('[data-ai-review-slot]');
+    if (review) {
+      template.innerHTML = data.review_html;
+      review.replaceChildren(template.content);
+    }
+    const usage = q('[data-ai-batch-usage]');
+    if (usage && typeof data.usage_label === 'string') usage.textContent = data.usage_label;
+    list.dataset.reviewCount = String(data.review_count);
+  };
   const refresh = async () => {
-    if (busy || polling || document.hidden) return;
+    if (busy || polling || document.hidden || !active()) return;
     polling = true;
     try {
       const response = await fetch(list.dataset.url || '', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
       if (response.ok) {
         const data = await response.json();
-        if (!busy && paint(data)) window.location.reload();
+        if (!busy && paint(data)) await refreshFragment();
       }
     } catch (_) { /* the next tick tries again */ }
     finally { polling = false; }
@@ -3521,13 +3545,13 @@ function initAiBatch() {
         idle = r.done + r.failed === 0 ? idle + 1 : 0;
         if (r.paused_for_limit || r.pending === 0 || idle >= 3) break;
       }
+      if (reload) await refreshFragment(true);
     } catch (error) {
       if (status) status.textContent = error instanceof Error ? error.message : t('admin.ai.draft_failed');
     } finally {
       run.disabled = false;
       busy = false;
     }
-    if (reload) window.location.reload();
   });
 }
 
