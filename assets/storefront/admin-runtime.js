@@ -3467,12 +3467,21 @@ function initAiBatch() {
       for (const [locale, counts] of Object.entries(item.per_locale || {})) {
         const row = q(`[data-locale-row="${locale}"]`, box);
         if (!row) continue;
-        for (const key of ['done', 'failed', 'pending', 'review']) { const cell = q(`[data-n="${key}"]`, row); if (cell) cell.textContent = String(counts[key] ?? 0); }
+        for (const key of ['done', 'failed', 'pending', 'review']) {
+          const cell = q(`[data-n="${key}"]`, row);
+          const value = String(counts[key] ?? 0);
+          if (cell && cell.textContent !== value) cell.textContent = value;
+        }
         const bar = q('[data-bar]', row);
         // same as the server-rendered bar: texts waiting for review are not finished work yet
         const review = counts.review ?? 0;
         const total = counts.done + counts.failed + counts.pending + counts.skipped + review;
-        if (bar) { bar.max = Math.max(total, 1); bar.value = total - counts.pending - review; }
+        if (bar) {
+          const max = Math.max(total, 1);
+          const value = total - counts.pending - review;
+          if (bar.max !== max) bar.max = max;
+          if (bar.value !== value) bar.value = value;
+        }
       }
     }
     return reload;
