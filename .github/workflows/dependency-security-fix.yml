@@ -1,0 +1,63 @@
+name: Resolve targeted 4.0.28 security updates
+on:
+  push:
+    branches: [security/4.0.28-dependency-fix]
+    paths: ['.github/workflows/dependency-security-fix.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/security/4.0.28-dependency-fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ctype,curl,dom,fileinfo,gd,iconv,intl,mbstring,openssl,pdo,pdo_mysql,simplexml,sodium,zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Resolve only the vulnerable packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer update 'guzzlehttp/guzzle:~8.6.4' --prefer-dist --no-interaction --no-progress --minimal-changes
+          composer validate --strict
+          npm update cross-spawn minimatch --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          composer audit --locked
+          npm audit
+      - name: Verify PHP and frontend
+        run: |
+          composer check-platform-reqs
+          vendor/bin/phpunit --configuration phpunit.xml.dist
+          composer analyse
+          npm run test:unit
+          npm run typecheck
+          npm run lint
+          npm run build:production
+      - name: Commit verified lockfiles only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- composer.lock package-lock.json
+          git diff --cached --stat
+          git diff --cached --quiet && exit 1
+          git commit -m 'fix(deps): patch Guzzle, cross-spawn and minimatch'
+          git push origin HEAD:refs/heads/security/4.0.28-dependency-fix
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-resolved-lockfiles
+          path: |
+            composer.lock
+            package-lock.json
+          retention-days: 7
