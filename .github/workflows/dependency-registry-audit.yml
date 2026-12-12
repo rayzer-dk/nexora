@@ -2,11 +2,7 @@ name: Dependency registry audit
 
 on:
   push:
-    branches: [release/4.0.23]
-    paths:
-      - '.github/workflows/dependency-registry-audit.yml'
-      - 'composer.lock'
-      - 'package-lock.json'
+    branches: [main, release/4.0.28]
   workflow_dispatch:
 
 permissions:
@@ -47,9 +43,19 @@ jobs:
           npm view workbox-sw version --json > var/dependency-audit/workbox-latest.json
           cat var/dependency-audit/composer-direct.json var/dependency-audit/npm-all.json var/dependency-audit/workbox-latest.json
       - name: Security audit
+        if: always()
+        shell: bash
         run: |
-          composer audit --locked
-          npm audit --omit=dev
+          mkdir -p var/dependency-audit
+          composer_status=0
+          npm_status=0
+          composer audit --locked --format=json > var/dependency-audit/composer-audit.json || composer_status=$?
+          npm audit --json > var/dependency-audit/npm-audit.json || npm_status=$?
+          cat var/dependency-audit/composer-audit.json var/dependency-audit/npm-audit.json
+          if [ "$composer_status" -ne 0 ] || [ "$npm_status" -ne 0 ]; then
+            echo "Dependency security audit failed: Composer=$composer_status, npm=$npm_status"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,8 +1,8 @@
-name: Publish verified Nexora 4.0.27 release
+name: Publish verified Nexora 4.0.28 release
 
 on:
   push:
-    branches: [release/4.0.27]
+    branches: [main, release/4.0.28]
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -22,6 +22,7 @@ on:
       - Large catalog load audit
       - Server cache and SQL audit
       - Performance and network audit
+      - Dependency registry audit
     types: [completed]
     branches: [main]
 
@@ -32,7 +33,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: nexora-release-v4-0-27-${{ github.event_name }}
+  group: nexora-release-v4-0-28-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
 
 jobs:
@@ -46,7 +47,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
-      - name: Require matching release source and all sixteen successful CI workflows
+      - name: Require matching release source and all seventeen successful CI workflows
         id: readiness
         shell: bash
         env:
@@ -55,15 +56,15 @@ jobs:
           TARGET_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           set -euo pipefail
-          if [[ "$TARGET_BRANCH" != 'main' && "$TARGET_BRANCH" != 'release/4.0.27' ]]; then
+          if [[ "$TARGET_BRANCH" != 'main' && "$TARGET_BRANCH" != 'release/4.0.28' ]]; then
             echo 'Unexpected release source branch.'
             exit 1
           fi
-          if ! grep -Fq "public const VERSION = '4.0.27';" src/Core/Platform/PlatformVersion.php; then
-            echo 'Release skipped: this workflow is only for platform version 4.0.27.'
+          if ! grep -Fq "public const VERSION = '4.0.28';" src/Core/Platform/PlatformVersion.php; then
+            echo 'Release skipped: this workflow is only for platform version 4.0.28.'
             exit 0
           fi
-          if gh release view v4.0.27 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view v4.0.28 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release already exists; not replacing it.'
             exit 0
           fi
@@ -84,6 +85,7 @@ jobs:
             'Large catalog load audit'
             'Server cache and SQL audit'
             'Performance and network audit'
+            'Dependency registry audit'
           )
           ready=false
           for ((attempt=0; attempt<120; attempt++)); do
@@ -130,8 +132,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          gh run download "$PACKAGE_ID" --repo "$GITHUB_REPOSITORY" --name Nexora_Commerce_v4.0.27_PRODUCTION --dir release
-          (cd release && sha256sum -c Nexora_Commerce_v4.0.27_PRODUCTION.zip.sha256)
+          gh run download "$PACKAGE_ID" --repo "$GITHUB_REPOSITORY" --name Nexora_Commerce_v4.0.28_PRODUCTION --dir release
+          (cd release && sha256sum -c Nexora_Commerce_v4.0.28_PRODUCTION.zip.sha256)
 
       - name: Fast-forward main and publish only the fully verified production archive
         if: steps.readiness.outputs.ready == 'true'
@@ -142,7 +144,7 @@ jobs:
           TARGET_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           set -euo pipefail
-          if gh release view v4.0.27 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view v4.0.28 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release already exists; not replacing it.'
             exit 0
           fi
@@ -153,7 +155,7 @@ jobs:
           fi
           main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
           if [[ "$main" != "$TARGET_SHA" ]]; then
-            if [[ "$TARGET_BRANCH" != 'release/4.0.27' ]]; then
+            if [[ "$TARGET_BRANCH" != 'release/4.0.28' ]]; then
               echo 'Release blocked: main changed.'
               exit 1
             fi
@@ -169,10 +171,10 @@ jobs:
             echo 'Release blocked: main does not point to the verified SHA.'
             exit 1
           fi
-          gh release create v4.0.27 \
-            release/Nexora_Commerce_v4.0.27_PRODUCTION.zip \
-            release/Nexora_Commerce_v4.0.27_PRODUCTION.zip.sha256 \
+          gh release create v4.0.28 \
+            release/Nexora_Commerce_v4.0.28_PRODUCTION.zip \
+            release/Nexora_Commerce_v4.0.28_PRODUCTION.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" \
             --target "$TARGET_SHA" \
-            --title 'Nexora Commerce 4.0.27' \
-            --notes-file docs/releases/v4.0.27.md
+            --title 'Nexora Commerce 4.0.28' \
+            --notes-file docs/releases/v4.0.28.md

@@ -1,6 +1,6 @@
 {
   "platform": "Nexora Commerce",
-  "version": "4.0.27",
+  "version": "4.0.28",
   "channel": "production",
   "region_profile": "EU-UA",
   "extension_api": "2.0",
@@ -29,7 +29,7 @@
     "workbox": "7.4.1"
   },
   "database_schema": "92",
-  "built_at": "2026-12-02",
+  "built_at": "2026-12-12",
   "capabilities": [
     "multistore",
     "multilanguage",
