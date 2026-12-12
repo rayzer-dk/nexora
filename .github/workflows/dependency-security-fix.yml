@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          composer update 'guzzlehttp/guzzle:~8.6.4' --prefer-dist --no-interaction --no-progress --minimal-changes
+          composer update 'guzzlehttp/guzzle:~8.6.4' 'guzzlehttp/psr7:~3.6.1' --prefer-dist --no-interaction --no-progress --minimal-changes
           composer validate --strict
           npm update cross-spawn minimatch --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
