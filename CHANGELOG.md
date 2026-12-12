@@ -6,7 +6,8 @@
 - Reject relative executable search paths; update installer diagnostics in ten locales.
 - Validate recovery archive metadata and allocate an independent, random staging directory.
 - Add recovery path regression tests and require dependency registry security audit alongside all sixteen existing release gates.
-- Database schema remains 92; no dependency version changes or new migrations.
+- Patch vulnerable dependencies: Guzzle 8.6.5, PSR-7 3.6.1, cross-spawn 7.1.2 and minimatch 11.0.12.
+- Database schema remains 92; no new migrations.
 
 ## 4.0.27 — 2026-12-03
 
