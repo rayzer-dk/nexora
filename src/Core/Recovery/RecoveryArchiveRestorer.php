@@ -45,6 +45,7 @@ final class RecoveryArchiveRestorer
             if (!is_array($manifest) || (int) ($manifest['format'] ?? 0) !== 1) {
                 throw new RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.1abf8ebc9024'));
             }
+            $this->validateManifestPaths($manifest);
             $schemaRaw = $zip->getFromName('database/schema.json');
             if (!is_string($schemaRaw) || $schemaRaw === '') {
                 throw new RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.4cab9113ccde'));
@@ -114,13 +115,16 @@ final class RecoveryArchiveRestorer
         $this->swappedFiles = [];
         $inspection = $this->inspect($archivePath);
         $manifest = $inspection['manifest'];
-        $snapshotKey = (string) ($manifest['snapshot_key'] ?? 'unknown');
+        $snapshotKey = $manifest['snapshot_key'];
         $maintenance = $this->projectPath('var/maintenance.flag');
         $this->writeMaintenanceFlag($maintenance, 'recovery:' . $snapshotKey);
-        $stage = $this->projectPath('var/recovery/restore-stage/' . preg_replace('/[^A-Za-z0-9._-]/', '-', $snapshotKey));
+        // Never derive a directory to be recursively deleted from archive metadata.
+        $stage = $this->projectPath('var/recovery/restore-stage/restore-' . bin2hex(random_bytes(16)));
         $quarantine = $this->projectPath('var/recovery/quarantine/' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4)));
-        $this->removeTree($stage);
-        $this->ensureDirectory($stage, 0750);
+        $this->ensureDirectory(dirname($stage), 0750);
+        if (!@mkdir($stage, 0750)) {
+            throw new RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.ef01022b86ca'));
+        }
         $this->ensureDirectory($quarantine, 0750);
 
         try {
@@ -408,13 +412,34 @@ final class RecoveryArchiveRestorer
         return false;
     }
 
-    private function safeRelativePath(string $path): string
+    /** @param array<string,mixed> $manifest */
+    private function validateManifestPaths(array $manifest): void
     {
-        $path = trim(str_replace('\\', '/', $path), '/');
-        if ($path === '' || str_contains('/' . $path . '/', '/../') || str_contains($path, "\0") || preg_match('/^[A-Za-z]:\//', $path) === 1) {
+        $key = $manifest['snapshot_key'] ?? null;
+        if (!is_string($key) || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{7,95}$/D', $key) !== 1) {
             throw new RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.32ae321637d9'));
         }
-        return $path;
+        foreach (['managed_roots', 'managed_files'] as $field) {
+            $paths = $manifest[$field] ?? [];
+            if (!is_array($paths)) {
+                throw new RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.32ae321637d9'));
+            }
+            foreach ($paths as $path) {
+                if (!is_string($path)) {
+                    throw new RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.32ae321637d9'));
+                }
+                $this->safeRelativePath($path);
+            }
+        }
+    }
+
+    private function safeRelativePath(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        if ($path === '' || str_starts_with($path, '/') || str_contains('/' . $path . '/', '/../') || str_contains('/' . $path . '/', '/./') || str_contains($path, "\0") || preg_match('/^[A-Za-z]:/', $path) === 1) {
+            throw new RuntimeException(\Commerce\Core\I18n\CanonicalUiText::get('runtime.exception.32ae321637d9'));
+        }
+        return rtrim($path, '/');
     }
 
     private function identifier(string $value): bool
