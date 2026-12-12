@@ -99,7 +99,7 @@ return [
     'installer.delete_probe_failed' => 'the file can be created, but could not be deleted',
     'installer.opcache_enabled' => 'extension loaded, opcache.enable=1',
     'installer.opcache_disabled' => 'the extension is present, but opcache.enable is disabled',
-    'installer.cli_exec_unavailable' => 'cannot check the PHP CLI: the exec function is unavailable',
+    'installer.cli_exec_unavailable' => 'cannot check the PHP CLI: the proc_open/proc_close function is unavailable',
     'installer.cli_not_found' => 'PHP CLI not found or cannot be run',
     'installer.console_not_working' => 'bin/console does not run with the current PHP CLI',
     'installer.console_syntax_ok' => 'bin/console is compatible with the current PHP CLI; the full kernel will be checked after the configuration is created',

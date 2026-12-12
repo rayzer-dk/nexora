@@ -99,7 +99,7 @@ return [
     'installer.delete_probe_failed' => 'файл створюється, але його не вдалося видалити',
     'installer.opcache_enabled' => 'розширення завантажено, opcache.enable=1',
     'installer.opcache_disabled' => 'розширення є, але opcache.enable вимкнено',
-    'installer.cli_exec_unavailable' => 'не можна перевірити PHP CLI: функція exec недоступна',
+    'installer.cli_exec_unavailable' => 'не можна перевірити PHP CLI: функція proc_open/proc_close недоступна',
     'installer.cli_not_found' => 'PHP CLI не знайдено або не запускається',
     'installer.console_not_working' => 'bin/console не запускається через поточний PHP CLI',
     'installer.console_syntax_ok' => 'bin/console сумісний із поточним PHP CLI; повний Kernel буде перевірено після створення конфігурації',
