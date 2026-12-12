@@ -100,7 +100,7 @@ return [
     'installer.delete_probe_failed' => 'o arquivo pode ser criado, mas não foi possível excluí-lo',
     'installer.opcache_enabled' => 'extensão carregada, opcache.enable=1',
     'installer.opcache_disabled' => 'a extensão está presente, mas opcache.enable está desativado',
-    'installer.cli_exec_unavailable' => 'não é possível verificar o PHP CLI: a função exec está indisponível',
+    'installer.cli_exec_unavailable' => 'não é possível verificar o PHP CLI: a função proc_open/proc_close está indisponível',
     'installer.cli_not_found' => 'PHP CLI não encontrado ou não pode ser executado',
     'installer.console_not_working' => 'bin/console não é executado com o PHP CLI atual',
     'installer.console_syntax_ok' => 'bin/console é compatível com o PHP CLI atual; o kernel completo será verificado após a criação da configuração',

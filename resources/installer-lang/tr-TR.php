@@ -100,7 +100,7 @@ return [
     'installer.delete_probe_failed' => 'dosya oluşturulabiliyor, ancak silinemedi',
     'installer.opcache_enabled' => 'eklenti yüklü, opcache.enable=1',
     'installer.opcache_disabled' => 'eklenti mevcut, ancak opcache.enable devre dışı',
-    'installer.cli_exec_unavailable' => 'PHP CLI denetlenemiyor: exec işlevi kullanılamıyor',
+    'installer.cli_exec_unavailable' => 'PHP CLI denetlenemiyor: proc_open/proc_close işlevi kullanılamıyor',
     'installer.cli_not_found' => 'PHP CLI bulunamadı veya çalıştırılamıyor',
     'installer.console_not_working' => 'bin/console geçerli PHP CLI ile çalışmıyor',
     'installer.console_syntax_ok' => 'bin/console geçerli PHP CLI ile uyumlu; tam çekirdek, yapılandırma oluşturulduktan sonra denetlenecek',

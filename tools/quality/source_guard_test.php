@@ -6,9 +6,14 @@ mkdir($dir, 0700);
 $test = static function (string $code, int $expected, bool $fix = false) use ($dir, $scanner): void {
     $file = $dir . '/fixture.php';
     file_put_contents($file, $code);
-    $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($scanner) . ($fix ? ' --fix-safe ' : ' --check ') . escapeshellarg($file) . ' 2>&1';
-    $lines = [];
-    exec($cmd, $lines, $actual);
+    $cmd = [PHP_BINARY, $scanner, $fix ? '--fix-safe' : '--check', $file];
+    $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+    $process = proc_open($cmd, [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, null, ['bypass_shell' => true]);
+    if (!is_resource($process)) { throw new RuntimeException('Cannot start source guard'); }
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $actual = proc_close($process);
+    $lines = explode("\n", (string) $output);
     if ($actual !== $expected) { throw new RuntimeException("Expected $expected, got $actual:\n" . implode("\n", $lines)); }
     if ($fix && substr(file_get_contents($file), 0, 3) === "\xEF\xBB\xBF") { throw new RuntimeException('BOM remained'); }
 };

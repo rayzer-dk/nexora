@@ -1,6 +1,14 @@
 # Changelog
 
-## 4.0.27 — release candidate
+## 4.0.28 — security hardening release candidate
+
+- Run installer PHP probes and Source Guard tests directly, without a shell.
+- Reject relative executable search paths; update installer diagnostics in ten locales.
+- Validate recovery archive metadata and allocate an independent, random staging directory.
+- Add recovery path regression tests and require dependency registry security audit alongside all sixteen existing release gates.
+- Database schema remains 92; no dependency version changes or new migrations.
+
+## 4.0.27 — 2026-12-03
 
 - Reduce unnecessary admin requests, cancel superseded search, batch related SKU lookups and defer the icon library.
 - Batch AI progress SQL, keep catalog caches for queue-only actions, and update batch status fragments without navigating.

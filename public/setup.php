@@ -756,11 +756,30 @@ function phpTempProbe(string $projectDir): array
     ];
 }
 
+/** Run PHP CLI directly: no shell expansion, including on Windows. */
+function installerCliRun(array $command, array &$output): int
+{
+    $output = [];
+    $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+    $process = @proc_open($command, [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, null, ['bypass_shell' => true]);
+    if (!is_resource($process)) {
+        return 1;
+    }
+    $text = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $code = proc_close($process);
+    if ($text === false) {
+        return 1;
+    }
+    $output = explode("\n", trim($text));
+    return $code;
+}
+
 /** @return array{passed:bool,message:string,console_passed:bool,console_message:string} */
 function phpCliProbe(string $projectDir): array
 {
     $disabled = array_filter(array_map('trim', explode(',', (string) ini_get('disable_functions'))));
-    if (!function_exists('exec') || in_array('exec', $disabled, true)) {
+    if (!function_exists('proc_open') || !function_exists('proc_close') || in_array('proc_open', $disabled, true) || in_array('proc_close', $disabled, true)) {
         return [
             'passed' => false,
             'message' => it('installer.cli_exec_unavailable'),
@@ -774,12 +793,17 @@ function phpCliProbe(string $projectDir): array
     $candidateNames = ['php' . $majorMinor, 'php' . $compact, 'php-' . $majorMinor, 'php'];
     $candidates = [];
 
+    $pathDirs = explode(PATH_SEPARATOR, (string) getenv('PATH'));
     foreach ($candidateNames as $name) {
-        $out = [];
-        $code = 1;
-        @exec('command -v ' . escapeshellarg($name) . ' 2>/dev/null', $out, $code);
-        if ($code === 0 && isset($out[0])) {
-            $candidates[] = trim((string) $out[0]);
+        foreach ($pathDirs as $dir) {
+            // Never execute from an empty or relative PATH entry (the web working directory).
+            if ($dir === '' || !(str_starts_with($dir, '/') || (PHP_OS_FAMILY === 'Windows' && strlen($dir) >= 3 && ctype_alpha($dir[0]) && $dir[1] === ':' && in_array($dir[2], ['/', chr(92)], true)))) {
+                continue;
+            }
+            $path = rtrim($dir, '/'.chr(92)) . DIRECTORY_SEPARATOR . $name . (PHP_OS_FAMILY === 'Windows' ? '.exe' : '');
+            if (is_file($path) && is_executable($path)) {
+                $candidates[] = $path;
+            }
         }
     }
 
@@ -809,7 +833,7 @@ function phpCliProbe(string $projectDir): array
     foreach ($candidates as $binary) {
         $output = [];
         $code = 1;
-        @exec(escapeshellarg($binary) . ' -r ' . escapeshellarg('echo PHP_VERSION;'), $output, $code);
+        $code = installerCliRun([$binary, '-r', 'echo PHP_VERSION;'], $output);
         $version = trim(implode('', $output));
         if ($code !== 0 || $version === '') {
             continue;
@@ -841,7 +865,7 @@ function phpCliProbe(string $projectDir): array
     $consoleOutput = [];
     $consoleCode = 1;
     if ($phpOk && is_file($projectDir . '/bin/console')) {
-        @exec(escapeshellarg($binary) . ' -l ' . escapeshellarg($projectDir . '/bin/console') . ' 2>&1', $consoleOutput, $consoleCode);
+        $consoleCode = installerCliRun([$binary, '-l', $projectDir . '/bin/console'], $consoleOutput);
     }
     $consolePassed = $phpOk && $consoleCode === 0;
 
