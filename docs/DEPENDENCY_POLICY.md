@@ -37,8 +37,12 @@ The command verifies the Composer installer signature when Composer is not alrea
 
 ## PHP 8.6 and release gates
 
-Stable PHP 8.6 is tested on MySQL 8.4, MariaDB 10.11 and MariaDB 11.4, with strict PHPUnit, installer and browser checks. Database runtime QA covers PHP 8.4 and 8.5 on the same three databases. PHP next remains a non-blocking forward compatibility watch. Sixteen mandatory workflows contain many separate jobs and checks. Maintenance workflows such as dependency updates and visual baseline generation are not separate publication requirements.
+Stable PHP 8.6 is tested on MySQL 8.4, MariaDB 10.11 and MariaDB 11.4, with strict PHPUnit, installer and browser checks. Database runtime QA covers PHP 8.4 and 8.5 on the same three databases. PHP next remains a non-blocking forward compatibility watch. Seventeen mandatory workflows contain many separate jobs and checks, including dependency registry security audits. Maintenance workflows such as dependency updates and visual baseline generation are not separate publication requirements.
 
 ## 4.0.21 dependency baseline (2026-11-27)
 
 The production lockfiles use Symfony 8.1.12/8.1.13 where available, Doctrine DBAL 4.6.0, Doctrine Migrations 3.10.0, Twig 3.31.1, Vue 3.5.46, TypeScript 6.0.3, Vite 8.4.0, Lucide Vue 1.82.0, Tiptap 3.35.0, CodeMirror View 6.44.2, Playwright 1.65.1 and Workbox 7.4.1. Symfony 8.2 RC remains a separate compatibility preview; exact installed versions are authoritative in lockfiles.
+
+## 4.1.0 dependency refresh (2026-12-27)
+
+Stable Symfony 8.1 patches, Twig 3.32.1, Guzzle 8.9.1 / PSR-7 3.8.0 / Promises 3.3.0, Vue 3.5.48, Vite 8.4.6, Lucide Vue 1.96.0, Tiptap 3.35.3, Vue TSC 3.4.5, Flag Icons 7.10.0 and Stylelint 18.3.0. Workbox 7.4.1 remains current; TypeScript 6.0.3 is retained to respect the resolved tooling peer range. Exact versions are authoritative in the lockfiles.

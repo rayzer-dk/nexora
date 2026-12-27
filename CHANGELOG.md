@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.0 — dependency and compatibility refresh
+
+- Update compatible stable Composer and npm packages, retaining PHP 8.4 and Symfony 8.1.
+- Refresh local Flag Icons and Lucide resources while preserving saved icon names.
+- Add positive recovery filesystem roundtrip testing and correct a PHPUnit fixture.
+- Preserve database schema 92, extension API 2.0 and the mandatory 17-workflow publication gate.
+
 ## 4.0.28 — security hardening release candidate
 
 - Run installer PHP probes and Source Guard tests directly, without a shell.

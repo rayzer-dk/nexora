@@ -25,7 +25,7 @@ final class CatalogCacheInvalidationTest extends TestCase
         $version = new StorefrontCacheVersion(new ArrayAdapter());
         $original = $version->current();
         $subscriber = new CatalogCacheInvalidationSubscriber($version, new StorefrontFacetProjectionStore($db));
-        $kernel = $this->createMock(HttpKernelInterface::class);
+        $kernel = $this->createStub(HttpKernelInterface::class);
         foreach (['admin_account_workspace_save', 'admin_dashboard_layout_save', 'admin_catalog_saved_view_save', 'admin_ai_batch_start', 'admin_ai_batch_action', 'admin_ai_batch_review_reject'] as $route) {
             $request = Request::create('/admin/test', 'POST');
             $request->attributes->set('_route', $route);

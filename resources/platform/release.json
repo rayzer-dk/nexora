@@ -1,6 +1,6 @@
 {
   "platform": "Nexora Commerce",
-  "version": "4.0.28",
+  "version": "4.1.0",
   "channel": "production",
   "region_profile": "EU-UA",
   "extension_api": "2.0",
@@ -14,22 +14,22 @@
     "symfony": "8.1.*",
     "doctrine_dbal": "4.6.0",
     "doctrine_migrations": "3.10.0",
-    "twig": "3.31.1"
+    "twig": "3.32.1"
   },
   "frontend": {
-    "vue": "3.5.46",
-    "vite": "8.4.0",
-    "lucide_vue": "1.82.0",
+    "vue": "3.5.48",
+    "vite": "8.4.6",
+    "lucide_vue": "1.96.0",
     "typescript": "6.0.3",
-    "vue_tsc": "3.3.14",
-    "tiptap": "3.35.0",
+    "vue_tsc": "3.4.5",
+    "tiptap": "3.35.3",
     "esbuild": "0.28.2",
-    "playwright": "1.65.1",
+    "playwright": "1.66.1",
     "axe_core_playwright": "4.14.1",
     "workbox": "7.4.1"
   },
   "database_schema": "92",
-  "built_at": "2026-12-12",
+  "built_at": "2026-12-27",
   "capabilities": [
     "multistore",
     "multilanguage",

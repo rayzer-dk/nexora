@@ -207,6 +207,11 @@
     "star-filled": "star",
     "star-empty": "star",
     "shield": "shield-check",
-    "message-circle-question": "message-circle-question-mark"
+    "message-circle-question": "message-circle-question-mark",
+    "bold": "letter-b",
+    "circle-alert": "circle-exclamation-point",
+    "link-2": "link-horizontal",
+    "triangle-alert": "triangle-exclamation-point",
+    "unlink": "link-broken"
   }
 }
